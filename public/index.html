@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rezerwacja online – odnova SPA i studio ruchu, Rawicz</title>
+<meta name="description" content="Zarezerwuj wejście do strefy saun lub zajęcia w odnova – SPA i studio ruchu w Rawiczu. Wolne miejsca na żywo, rezerwacja bez opłat.">
+<meta name="theme-color" content="#f8f4ef">
+<link rel="icon" href="odnova-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+.tabs{display:flex;gap:8px;margin-top:26px;flex-wrap:wrap}
+.tab{padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font:500 16px var(--body);color:var(--ink);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.step{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--ember);font-weight:600;margin:0 0 10px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.chip{text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font:inherit;color:inherit;transition:border-color .2s,background .2s}
+.chip b{display:block;font-weight:500}
+.chip span{font-size:14px;color:var(--muted)}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--ember-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.row{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--bg)}
+.stepper button{width:44px;height:44px;border:0;background:transparent;font-size:22px;cursor:pointer;color:var(--ink)}
+.stepper output{min-width:34px;text-align:center;font-weight:600;font-size:18px}
+.days{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory}
+.day{flex:0 0 auto;scroll-snap-align:start;width:68px;padding:10px 0;border-radius:14px;border:1px solid var(--line);background:var(--bg);text-align:center;cursor:pointer;font:inherit;color:inherit}
+.day small{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.day b{display:block;font-family:var(--display);font-weight:400;font-size:24px;line-height:1.1}
+.day[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.day[aria-pressed="true"] small{color:var(--clay)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:6px}
+.slot{padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;text-align:center;font:inherit;color:inherit;position:relative}
+.slot b{display:block;font-size:18px;font-weight:600}
+.slot span{font-size:13px;color:var(--ok)}
+.slot.low span{color:var(--ember)}
+.slot:disabled{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+.slot:disabled span{color:var(--muted)}
+.slot .hh{position:absolute;top:-7px;right:-4px;background:var(--ember);color:#fff;font-size:10px;font-weight:600;letter-spacing:.06em;border-radius:999px;padding:1px 6px}
+.slot[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.slot[aria-pressed="true"] span{color:var(--on-accent)}
+.classes{display:flex;flex-direction:column;gap:8px}
+.cls{display:grid;grid-template-columns:90px 1fr auto;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--bg);cursor:pointer;text-align:left;font:inherit;color:inherit}
+.cls time{font-weight:600}
+.cls small{display:block;color:var(--muted);font-size:14px}
+.cls .free{font-size:14px;color:var(--ok);white-space:nowrap}
+.cls .free.low{color:var(--ember)}
+.cls[aria-pressed="true"]{border-color:var(--accent);background:var(--ember-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.cls:disabled{opacity:.45;cursor:not-allowed}
+.dayhead{font-weight:600;margin:14px 0 2px;text-transform:capitalize}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}.cls{grid-template-columns:70px 1fr}.cls .free{grid-column:2}}
+.summary{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center;padding:16px 18px;border-radius:14px;background:var(--sand);margin-top:18px}
+.summary b{font-weight:600}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px;margin-top:14px}
+.check input{width:20px;height:20px;margin-top:2px;flex:0 0 auto}
+.done{text-align:center}
+.code{font-family:var(--display);font-size:clamp(40px,8vw,64px);letter-spacing:.12em;margin:8px 0}
+.muted{color:var(--muted)}
+.empty{padding:18px;border-radius:14px;background:var(--sand);color:var(--muted);text-align:center}
+.notice{padding:14px 16px;border-radius:14px;background:var(--ember-soft);margin-top:18px;font-size:15px}
+.skeleton{height:56px;border-radius:12px;background:linear-gradient(90deg,var(--sand),var(--bg),var(--sand));background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="#" id="siteLink" aria-label="odnova – strona główna"><img src="odnova-logo.png" alt="odnova SPA i studio ruchu" width="160" height="38"></a>
+  <a class="back" href="#" id="backLink">← wróć na stronę</a>
+</header>
+<main class="wrap">
+  <span class="eyebrow">Rezerwacja online</span>
+  <h1>Zarezerwuj wizytę</h1>
+  <p class="lead">Wolne miejsca widzisz na żywo. Rezerwacja jest bezpłatna, płacisz na miejscu. Odwołasz ją bez kosztów do <span id="cancelH">24</span> h przed wizytą.</p>
+  <div id="globalNotice"></div>
+
+  <section id="pick">
+    <div class="tabs" role="tablist" aria-label="Co rezerwujesz">
+      <button class="tab" role="tab" id="tabSpa" aria-selected="true" aria-controls="panelSpa">Strefa saun</button>
+      <button class="tab" role="tab" id="tabCls" aria-selected="false" aria-controls="panelCls">Zajęcia</button>
+    </div>
+
+    <div id="panelSpa" role="tabpanel" aria-labelledby="tabSpa">
+      <div class="card">
+        <p class="step">1 · Rodzaj wejścia</p>
+        <div class="chips" id="services"></div>
+        <div class="row">
+          <span id="guestsLbl">Liczba osób</span>
+          <div class="stepper" role="group" aria-labelledby="guestsLbl">
+            <button type="button" id="gMinus" aria-label="Mniej osób">−</button>
+            <output id="gOut" aria-live="polite">1</output>
+            <button type="button" id="gPlus" aria-label="Więcej osób">+</button>
+          </div>
+          <span class="hint" id="guestsHint"></span>
+        </div>
+      </div>
+      <div class="card">
+        <p class="step">2 · Dzień i godzina wejścia</p>
+        <div class="days" id="days" aria-label="Wybierz dzień"></div>
+        <div id="slots" class="slots" aria-live="polite"></div>
+        <div class="legend"><span><i style="background:var(--ok)"></i>wolne miejsca</span><span><i style="background:var(--ember)"></i>ostatnie miejsca</span><span><i style="background:var(--ember)"></i><b style="color:var(--ember)">HH</b> ceny Happy Hour</span></div>
+      </div>
+    </div>
+
+    <div id="panelCls" role="tabpanel" aria-labelledby="tabCls" hidden>
+      <div class="card">
+        <p class="step">1 · Wybierz zajęcia</p>
+        <div id="classes" class="classes" aria-live="polite"></div>
+        <div class="row">
+          <span id="cGuestsLbl">Liczba osób</span>
+          <div class="stepper" role="group" aria-labelledby="cGuestsLbl">
+            <button type="button" id="cMinus" aria-label="Mniej osób">−</button>
+            <output id="cOut" aria-live="polite">1</output>
+            <button type="button" id="cPlus" aria-label="Więcej osób">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <form class="card" id="form" novalidate>
+      <p class="step">3 · Twoje dane</p>
+      <div class="summary" id="summary"><span class="muted">Wybierz termin powyżej.</span></div>
+      <div class="grid2" style="margin-top:18px">
+        <div><label for="fName">Imię i nazwisko</label><input id="fName" name="name" autocomplete="name" required maxlength="80"></div>
+        <div><label for="fPhone">Telefon</label><input id="fPhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required maxlength="20" placeholder="np. 600 100 200"></div>
+        <div><label for="fEmail">E-mail</label><input id="fEmail" name="email" type="email" autocomplete="email" required maxlength="120"></div>
+        <div><label for="fNote">Uwagi <span class="hint">(opcjonalnie)</span></label><input id="fNote" name="note" maxlength="300" placeholder="np. pierwsza wizyta"></div>
+      </div>
+      <div class="sr" aria-hidden="true"><label for="fWeb">Strona www</label><input id="fWeb" name="website" tabindex="-1" autocomplete="off"></div>
+      <label class="check"><input type="checkbox" id="fConsent" required>
+        <span>Zgadzam się na przetwarzanie moich danych przez ODNOVA sp. z o.o. w celu obsługi rezerwacji. Zasady: <a href="#" id="privacyLink" target="_blank" rel="noopener">polityka prywatności</a>.</span></label>
+      <label class="check"><input type="checkbox" id="fRules" required>
+        <span>Znam <a href="#" id="rulesLink" target="_blank" rel="noopener">regulamin strefy</a>. Rezerwację odwołam najpóźniej <span class="cancelH2">24</span> h przed wizytą.</span></label>
+      <div id="formErr" role="alert"></div>
+      <div class="row"><button class="btn primary" id="submit" type="submit" disabled>Rezerwuję</button><span class="hint">Płatność na miejscu, w recepcji.</span></div>
+    </form>
+  </section>
+
+  <section id="done" class="card done" hidden tabindex="-1" aria-labelledby="doneTitle">
+    <span class="eyebrow">Rezerwacja potwierdzona</span>
+    <h2 id="doneTitle">Do zobaczenia w odnova!</h2>
+    <p class="muted">Twój kod rezerwacji:</p>
+    <div class="code" id="doneCode">––––––</div>
+    <p id="doneWhat"></p>
+    <p class="muted" id="doneMail"></p>
+    <div class="row" style="justify-content:center">
+      <a class="btn" id="icsBtn" download="odnova-rezerwacja.ics">Dodaj do kalendarza</a>
+      <a class="btn" id="cancelBtn">Zarządzaj / odwołaj</a>
+      <button class="btn primary" type="button" id="again">Nowa rezerwacja</button>
+    </div>
+    <p class="hint" style="margin-top:18px">Zapisz kod lub link do odwołania. Przyjdź 10 minut wcześniej. Ręcznik odnova i woda są w cenie wejścia.</p>
+  </section>
+</main>
+<script src="config.js"></script>
+<script>
+(()=>{'use strict';
+const C=window.ODNOVA, $=s=>document.querySelector(s), TZ='Europe/Warsaw';
+['#siteLink','#backLink'].forEach(s=>$(s).href=C.SITE);
+$('#privacyLink').href=C.SITE+'/polityka-prywatnosci.html'; $('#rulesLink').href=C.SITE+'/regulamin-strefy.html';
+
+async function rpc(fn,args){
+  const h={'apikey':C.SUPABASE_KEY,'Content-Type':'application/json'};
+  if(C.SUPABASE_KEY.startsWith('eyJ'))h.Authorization='Bearer '+C.SUPABASE_KEY;
+  const r=await fetch(C.SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args||{})});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error((j&&(j.message||j.hint))||'Błąd połączenia. Spróbuj ponownie.');
+  return j;
+}
+const plural=(n,a,b,c)=>n===1?a:(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?b:c;
+const miejsc=n=>n+' '+plural(n,'miejsce','miejsca','miejsc');
+const zl=v=>v==null?'':(Number(v)%1?Number(v).toFixed(2).replace('.',','):Number(v))+' zł';
+const fmtDay=d=>new Intl.DateTimeFormat('pl-PL',{timeZone:TZ,weekday:'long',day:'numeric',month:'long'}).format(d);
+const fmtTime=d=>new Intl.DateTimeFormat('pl-PL',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}).format(d);
+function todayWarsaw(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());return p}
+function addDays(iso,n){const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+
+let CFG, state={tab:'spa',service:null,guests:1,day:null,slot:null,cls:null,cguests:1};
+const params=new URLSearchParams(location.search);
+
+function err(el,msg){el.innerHTML=msg?'<div class="err">'+msg.replace(/</g,'&lt;')+'</div>':''}
+
+async function init(){
+  try{CFG=await rpc('public_config')}catch(e){$('#globalNotice').innerHTML='<div class="err">Nie udało się połączyć z systemem rezerwacji. Odśwież stronę lub napisz na '+C.EMAIL+'.</div>';return}
+  document.querySelectorAll('#cancelH,.cancelH2').forEach(e=>e.textContent=CFG.cancel_hours);
+  if(!CFG.booking_open)$('#globalNotice').innerHTML='<div class="notice"><b>Rezerwacje online są chwilowo wyłączone.</b> '+(CFG.info||'Zapraszamy do kontaktu z recepcją: '+C.EMAIL)+'</div>';
+  else if(CFG.info)$('#globalNotice').innerHTML='<div class="notice">'+CFG.info.replace(/</g,'&lt;')+'</div>';
+  renderServices(); renderDays();
+  if(params.get('typ')==='zajecia')selectTab('cls');
+}
+
+/* ---------- strefa SPA ---------- */
+function renderServices(){
+  const box=$('#services');box.innerHTML='';
+  const want=params.get('usluga');
+  CFG.services.forEach(s=>{
+    const b=document.createElement('button');b.type='button';b.className='chip';b.setAttribute('aria-pressed','false');
+    const pr=s.price_hh!=null?`od ${zl(s.price_hh)} w HH · ${zl(s.price_std)}`:zl(s.price_std);
+    b.innerHTML=`<b>${s.name.replace('Strefa SPA · ','')}</b><span>${pr}${s.persons>1?' · cena za parę':''}</span>`;
+    b.onclick=()=>{state.service=s;state.slot=null;box.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));guestsUi();loadSlots()};
+    box.append(b);
+    if((want&&s.code===want)||(!want&&s.code==='spa120'))b.click();
+  });
+}
+function guestsUi(){
+  const s=state.service, max=CFG.max_guests;
+  state.guests=Math.min(Math.max(1,state.guests),max);
+  $('#gOut').textContent=state.guests;
+  $('#guestsHint').textContent=s&&s.persons>1?`= ${miejsc(state.guests*s.persons)} (${state.guests} ${plural(state.guests,'para','pary','par')})`:'';
+  $('#guestsLbl').textContent=s&&s.persons>1?'Liczba par':'Liczba osób';
+}
+$('#gMinus').onclick=()=>{if(state.guests>1){state.guests--;guestsUi();loadSlots(false)}};
+$('#gPlus').onclick=()=>{if(state.guests<CFG.max_guests){state.guests++;guestsUi();loadSlots(false)}};
+
+function renderDays(){
+  const box=$('#days');box.innerHTML='';const t=todayWarsaw();const n=Math.min(CFG.horizon_days,30);
+  for(let i=0;i<=n;i++){const iso=addDays(t,i);const d=new Date(iso+'T12:00:00Z');
+    const b=document.createElement('button');b.type='button';b.className='day';b.dataset.iso=iso;b.setAttribute('aria-pressed','false');
+    const wd=i===0?'dziś':i===1?'jutro':new Intl.DateTimeFormat('pl-PL',{weekday:'short',timeZone:'UTC'}).format(d);
+    b.innerHTML=`<small>${wd}</small><b>${d.getUTCDate()}</b><small>${new Intl.DateTimeFormat('pl-PL',{month:'short',timeZone:'UTC'}).format(d)}</small>`;
+    b.setAttribute('aria-label',new Intl.DateTimeFormat('pl-PL',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(d));
+    b.onclick=()=>{state.day=iso;state.slot=null;box.querySelectorAll('.day').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));loadSlots()};
+    box.append(b);if(i===0)b.click();
+  }
+}
+let slotReq=0, lastSlots=[];
+async function loadSlots(refetch=true){
+  if(!state.service||!state.day)return;
+  const box=$('#slots'), my=++slotReq;
+  if(refetch){box.innerHTML='<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+    try{lastSlots=await rpc('spa_availability',{p_day:state.day,p_service:state.service.code})}catch(e){if(my===slotReq)box.innerHTML='<div class="err">'+e.message+'</div>';return}
+    if(my!==slotReq)return;}
+  const need=state.guests*state.service.persons;
+  box.innerHTML='';
+  if(!lastSlots.length){box.innerHTML='<div class="empty" style="grid-column:1/-1">Na ten dzień nie ma już godzin do rezerwacji online. Wybierz inny dzień.</div>';updateSummary();return}
+  lastSlots.forEach(s=>{
+    const b=document.createElement('button');b.type='button';b.className='slot';
+    const ok=s.free>=need; b.disabled=!ok;
+    if(ok&&s.free<=3)b.classList.add('low');
+    b.innerHTML=`<b>${s.label}</b><span>${s.free<=0?'brak miejsc':ok?(s.free<=3?'ostatnie '+s.free:miejsc(s.free)):'wolne: '+s.free}</span>${s.happy_hour?'<i class="hh">HH</i>':''}`;
+    b.setAttribute('aria-label',`${s.label}, ${s.free<=0?'brak miejsc':'wolne '+miejsc(s.free)}${s.happy_hour?', ceny Happy Hour':''}`);
+    b.setAttribute('aria-pressed',String(state.slot&&state.slot.start_at===s.start_at));
+    if(!ok&&state.slot&&state.slot.start_at===s.start_at)state.slot=null;
+    b.onclick=()=>{state.slot=s;box.querySelectorAll('.slot').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));updateSummary();$('#form').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})};
+    box.append(b);
+  });
+  updateSummary();
+}
+
+/* ---------- zajęcia ---------- */
+let classList=[];
+async function loadClasses(){
+  const box=$('#classes');box.innerHTML='<div class="skeleton"></div><div class="skeleton"></div>';
+  try{const t=todayWarsaw();classList=await rpc('class_availability',{p_from:t,p_to:addDays(t,Math.min(CFG.horizon_days,30))})}catch(e){box.innerHTML='<div class="err">'+e.message+'</div>';return}
+  renderClasses();
+}
+function renderClasses(){
+  const box=$('#classes');box.innerHTML='';
+  if(!classList.length){box.innerHTML='<div class="empty">Grafik zajęć na najbliższe dni jest w przygotowaniu. Zajrzyj wkrótce albo zapytaj w recepcji.</div>';return}
+  let last='';
+  classList.forEach(c=>{
+    const d=new Date(c.starts_at), dl=fmtDay(d);
+    if(dl!==last){const h=document.createElement('div');h.className='dayhead';h.textContent=dl;box.append(h);last=dl}
+    const b=document.createElement('button');b.type='button';b.className='cls';
+    const ok=c.free>=state.cguests; b.disabled=!ok;
+    const price=c.happy_hour&&c.price_hh!=null?zl(c.price_hh)+' (HH)':zl(c.price_std);
+    b.innerHTML=`<time>${fmtTime(d)}</time><div><b>${c.title}</b><small>${c.minutes} min${c.instructor?' · '+c.instructor:''}${price?' · '+price:''}</small></div><span class="free${c.free<=2?' low':''}">${c.free<=0?'brak miejsc':'wolne: '+c.free+' z '+c.capacity}</span>`;
+    b.setAttribute('aria-pressed',String(state.cls&&state.cls.id===c.id));
+    if(!ok&&state.cls&&state.cls.id===c.id)state.cls=null;
+    b.onclick=()=>{state.cls=c;box.querySelectorAll('.cls').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));updateSummary();$('#form').scrollIntoView({behavior:'smooth',block:'start'})};
+    box.append(b);
+  });
+  updateSummary();
+}
+$('#cMinus').onclick=()=>{if(state.cguests>1){state.cguests--;$('#cOut').textContent=state.cguests;renderClasses()}};
+$('#cPlus').onclick=()=>{if(state.cguests<CFG.max_guests){state.cguests++;$('#cOut').textContent=state.cguests;renderClasses()}};
+
+function selectTab(t){
+  state.tab=t;$('#tabSpa').setAttribute('aria-selected',String(t==='spa'));$('#tabCls').setAttribute('aria-selected',String(t==='cls'));
+  $('#panelSpa').hidden=t!=='spa';$('#panelCls').hidden=t!=='cls';
+  if(t==='cls'&&!classList.length)loadClasses();
+  updateSummary();
+}
+$('#tabSpa').onclick=()=>selectTab('spa');$('#tabCls').onclick=()=>selectTab('cls');
+
+/* ---------- podsumowanie i formularz ---------- */
+function currentChoice(){
+  if(state.tab==='spa'&&state.service&&state.slot){
+    const s=state.service, st=new Date(state.slot.start_at);
+    const end=s.minutes?new Date(st.getTime()+s.minutes*60000):null;
+    const unit=state.slot.happy_hour&&s.price_hh!=null?s.price_hh:s.price_std;
+    return{text:`${s.name} · ${fmtDay(st)}, ${fmtTime(st)}${end?'–'+fmtTime(end):' do zamknięcia'} · ${s.persons>1?state.guests+' '+plural(state.guests,'para','pary','par'):state.guests+' '+plural(state.guests,'osoba','osoby','osób')}`,
+      price:unit!=null?zl(unit*state.guests)+(state.slot.happy_hour&&s.price_hh!=null?' (Happy Hour)':''):'',start:st,end:end,title:s.name};
+  }
+  if(state.tab==='cls'&&state.cls){const c=state.cls,st=new Date(c.starts_at),end=new Date(st.getTime()+c.minutes*60000);
+    const unit=c.happy_hour&&c.price_hh!=null?c.price_hh:c.price_std;
+    return{text:`${c.title}${c.instructor?' · '+c.instructor:''} · ${fmtDay(st)}, ${fmtTime(st)}–${fmtTime(end)} · ${state.cguests} ${plural(state.cguests,'osoba','osoby','osób')}`,price:unit!=null?zl(unit*state.cguests):'',start:st,end:end,title:c.title}}
+  return null;
+}
+function updateSummary(){
+  const c=currentChoice();
+  $('#summary').innerHTML=c?`<span>${c.text}</span>${c.price?`<b>${c.price} · płatne na miejscu</b>`:''}`:'<span class="muted">Wybierz termin powyżej.</span>';
+  validate();
+}
+function validate(){
+  const ok=!!currentChoice()&&CFG&&CFG.booking_open&&$('#fName').value.trim().length>=2&&$('#fPhone').value.replace(/[^0-9]/g,'').length>=9&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($('#fEmail').value.trim())&&$('#fConsent').checked&&$('#fRules').checked;
+  $('#submit').disabled=!ok;
+}
+['#fName','#fPhone','#fEmail','#fConsent','#fRules'].forEach(s=>$(s).addEventListener('input',validate));
+['#fConsent','#fRules'].forEach(s=>$(s).addEventListener('change',validate));
+
+$('#form').addEventListener('submit',async e=>{
+  e.preventDefault();const c=currentChoice();if(!c)return;
+  const btn=$('#submit');btn.disabled=true;btn.textContent='Rezerwuję…';err($('#formErr'),'');
+  const p={name:$('#fName').value,phone:$('#fPhone').value,email:$('#fEmail').value,note:$('#fNote').value,consent:true,website:$('#fWeb').value};
+  if(state.tab==='spa')Object.assign(p,{kind:'spa',service:state.service.code,starts_at:state.slot.start_at,guests:state.guests});
+  else Object.assign(p,{kind:'class',session_id:state.cls.id,guests:state.cguests});
+  try{
+    const r=await rpc('create_booking',{p});
+    showDone(r,c);
+  }catch(ex){
+    err($('#formErr'),ex.message);
+    if(state.tab==='spa'){state.slot=null;loadSlots()}else{state.cls=null;loadClasses()}
+  }finally{btn.textContent='Rezerwuję';validate()}
+});
+
+function ics(r,c){
+  const f=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const end=c.end||new Date(r.ends_at);
+  return 'data:text/calendar;charset=utf-8,'+encodeURIComponent(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//odnova//rezerwacje//PL','BEGIN:VEVENT',
+    'UID:'+r.code+'@spaodnova.pl','DTSTAMP:'+f(new Date()),'DTSTART:'+f(new Date(r.starts_at)),'DTEND:'+f(end),
+    'SUMMARY:odnova – '+c.title,'LOCATION:odnova SPA\\, Rynek 25 (wejście od ul. Grunwaldzkiej)\\, Rawicz',
+    'DESCRIPTION:Kod rezerwacji: '+r.code+'. Odwołanie: '+location.origin+'/anuluj.html?c='+r.code+'&t='+r.token,'END:VEVENT','END:VCALENDAR'].join('\r\n'));
+}
+function showDone(r,c){
+  $('#pick').hidden=true;const d=$('#done');d.hidden=false;
+  $('#doneCode').textContent=r.code;$('#doneWhat').textContent=c.text+(c.price?' · '+c.price+', płatne na miejscu':'');
+  const link=location.origin+'/anuluj.html?c='+encodeURIComponent(r.code)+'&t='+encodeURIComponent(r.token);
+  $('#cancelBtn').href=link;$('#icsBtn').href=ics(r,c);
+  $('#doneMail').textContent='Wysyłamy potwierdzenie na '+$('#fEmail').value.trim()+'.';
+  fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:r.code,token:r.token})})
+    .then(x=>x.json()).then(j=>{if(!j.sent)$('#doneMail').textContent='Zapisz kod i link „Zarządzaj / odwołaj” – e-mail z potwierdzeniem może nie dotrzeć.'})
+    .catch(()=>{$('#doneMail').textContent='Zapisz kod i link „Zarządzaj / odwołaj”.'});
+  try{history.replaceState(null,'','?kod='+r.code)}catch(e){}
+  d.focus();window.scrollTo({top:0});
+}
+$('#again').onclick=()=>{location.href=location.pathname};
+init();
+})();
+</script>
+</body>
+</html>

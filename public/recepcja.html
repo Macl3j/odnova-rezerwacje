@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recepcja – rezerwacje odnova</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="odnova-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+body{font-size:16px}
+.wrap{max-width:1180px}
+nav.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 18px}
+nav.tabs button{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font:500 15px var(--body);color:var(--ink);cursor:pointer}
+nav.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.bar>div{min-width:140px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+td .sub{display:block;color:var(--muted);font-size:13px}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag.confirmed{background:var(--sand)}.tag.arrived{background:var(--ok-soft);color:var(--ok)}.tag.no_show{background:#fbe9e4;color:#8a2f1a}.tag.cancelled{background:transparent;color:var(--muted);text-decoration:line-through}
+.tag.online{background:var(--ember-soft);color:var(--ember)}.tag.hotel{background:#e4ecf6;color:#2f4f7a}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts button{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font:500 13px var(--body);cursor:pointer;color:var(--ink)}
+.acts button:hover{border-color:var(--accent)}
+.chart{display:flex;align-items:flex-end;gap:2px;height:140px;padding:8px 0;border-bottom:1px solid var(--line);position:relative}
+.chart .col{flex:1;display:flex;flex-direction:column-reverse;height:100%;position:relative;cursor:default}
+.chart .tot{background:var(--taupe);border-radius:3px 3px 0 0}
+.chart .onl{background:var(--ember);opacity:.85}
+.chart .cap{position:absolute;left:0;right:0;border-top:2px dashed var(--bad)}
+.chart .pl{position:absolute;left:0;right:0;border-top:2px dotted var(--ok)}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi div{background:var(--sand);border-radius:14px;padding:12px 14px}.kpi b{display:block;font-family:var(--display);font-weight:400;font-size:30px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.check{display:flex;gap:8px;align-items:center;font-weight:400}.check input{width:18px;height:18px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:50;max-width:90vw}
+#toast.on{opacity:1}
+.login{max-width:420px;margin:8vh auto}
+.notice{padding:12px 14px;border-radius:12px;background:var(--ember-soft);font-size:15px}
+@media (max-width:760px){.hide-m{display:none}}
+</style>
+</head>
+<body>
+<header class="top"><img src="odnova-logo.png" alt="odnova" width="160" height="38"><div><span id="who" class="hint"></span> <button class="btn small" id="logout" hidden>Wyloguj</button></div></header>
+
+<main class="wrap">
+<section id="loginBox" class="login card" hidden>
+  <h2>Panel recepcji</h2>
+  <form id="loginForm">
+    <label for="lEmail">E-mail</label><input id="lEmail" type="email" autocomplete="username" required>
+    <label for="lPass" style="margin-top:12px">Hasło</label><input id="lPass" type="password" autocomplete="current-password" required>
+    <div id="lErr" role="alert"></div>
+    <button class="btn primary" style="margin-top:16px" type="submit">Zaloguj</button>
+  </form>
+</section>
+
+<section id="app" hidden>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-t="day" aria-selected="true">Dzień</button>
+    <button role="tab" data-t="add" aria-selected="false">Dodaj rezerwację</button>
+    <button role="tab" data-t="classes" aria-selected="false">Zajęcia</button>
+    <button role="tab" data-t="pool" aria-selected="false">Pula i blokady</button>
+    <button role="tab" data-t="search" aria-selected="false">Szukaj</button>
+    <button role="tab" data-t="settings" aria-selected="false">Ustawienia</button>
+  </nav>
+
+  <!-- DZIEŃ -->
+  <div data-p="day">
+    <div class="bar"><div><label for="dDay">Dzień</label><input id="dDay" type="date"></div>
+      <button class="btn small" id="dPrev">← poprzedni</button><button class="btn small" id="dToday">dziś</button><button class="btn small" id="dNext">następny →</button>
+      <label class="check"><input type="checkbox" id="dShowCancelled"> pokaż odwołane</label></div>
+    <div class="card"><div class="kpi" id="kpi"></div>
+      <div class="chart" id="chart" aria-label="Obłożenie strefy co 15 minut"></div><div class="axis" id="axis"></div>
+      <p class="hint">Słupek: osoby w strefie (pomarańczowy = z rezerwacji online). Czerwona linia: limit strefy. Zielona: pula online.</p></div>
+    <div class="card" style="overflow-x:auto"><table><thead><tr><th>Godzina</th><th>Gość</th><th>Usługa</th><th>Osoby</th><th>Status</th><th></th></tr></thead><tbody id="dList"></tbody></table></div>
+  </div>
+
+  <!-- DODAJ -->
+  <div data-p="add" hidden>
+    <form class="card form" id="addForm">
+      <div><label for="aKind">Rodzaj</label><select id="aKind"><option value="spa">Strefa SPA</option><option value="class">Zajęcia</option></select></div>
+      <div id="aSvcBox"><label for="aSvc">Wejście</label><select id="aSvc"></select></div>
+      <div id="aClsBox" hidden><label for="aCls">Zajęcia</label><select id="aCls"></select></div>
+      <div id="aDateBox"><label for="aDate">Dzień</label><input id="aDate" type="date"></div>
+      <div id="aTimeBox"><label for="aTime">Godzina</label><input id="aTime" type="time" step="900" value="10:00"></div>
+      <div><label for="aGuests">Osoby / pary</label><input id="aGuests" type="number" min="1" max="12" value="1"></div>
+      <div><label for="aName">Imię i nazwisko</label><input id="aName" maxlength="80"></div>
+      <div><label for="aPhone">Telefon</label><input id="aPhone" type="tel" maxlength="20"></div>
+      <div><label for="aEmail">E-mail</label><input id="aEmail" type="email"></div>
+      <div><label for="aSource">Źródło</label><select id="aSource"><option value="recepcja">recepcja</option><option value="telefon">telefon</option><option value="hotel">gość hotelu</option></select></div>
+      <div><label for="aNote">Uwagi</label><input id="aNote" maxlength="300"></div>
+      <label class="check"><input type="checkbox" id="aArrived"> gość już jest (przyszedł)</label>
+      <label class="check"><input type="checkbox" id="aForce"> ponad limit (świadomie)</label>
+      <div style="grid-column:1/-1"><div id="aErr" role="alert"></div><button class="btn primary" type="submit">Dodaj rezerwację</button></div>
+    </form>
+    <p class="hint">Rezerwacje recepcji, telefoniczne i hotelowe nie zmniejszają puli online. Liczą się tylko do limitu strefy.</p>
+  </div>
+
+  <!-- ZAJĘCIA -->
+  <div data-p="classes" hidden>
+    <form class="card form" id="clsForm">
+      <div><label for="cTitle">Nazwa</label><input id="cTitle" required placeholder="Joga"></div>
+      <div><label for="cInstr">Prowadzący</label><input id="cInstr"></div>
+      <div><label for="cDate">Pierwszy termin</label><input id="cDate" type="date" required></div>
+      <div><label for="cTime">Godzina</label><input id="cTime" type="time" value="18:00" required></div>
+      <div><label for="cMin">Minut</label><input id="cMin" type="number" value="60" min="15" max="240"></div>
+      <div><label for="cCap">Miejsc</label><input id="cCap" type="number" value="10" min="1" max="50"></div>
+      <div><label for="cHH">Cena HH</label><input id="cHH" type="number" step="0.01"></div>
+      <div><label for="cStd">Cena standard</label><input id="cStd" type="number" step="0.01"></div>
+      <div><label for="cRep">Powtarzaj co tydzień</label><select id="cRep"><option value="1">nie (jeden termin)</option><option value="4">4 tygodnie</option><option value="8">8 tygodni</option><option value="12">12 tygodni</option></select></div>
+      <div style="grid-column:1/-1"><button class="btn primary" type="submit">Dodaj zajęcia</button></div>
+    </form>
+    <div class="card" style="overflow-x:auto"><table><thead><tr><th>Termin</th><th>Zajęcia</th><th>Zapisani</th><th></th></tr></thead><tbody id="clsList"></tbody></table></div>
+  </div>
+
+  <!-- PULA -->
+  <div data-p="pool" hidden>
+    <div class="card">
+      <h2>Pula online</h2>
+      <p class="hint">Ile osób jednocześnie może być w strefie z rezerwacji online. Pozostałe miejsca zostają dla gości hotelu i osób przychodzących bez rezerwacji.</p>
+      <div class="form" style="margin-top:12px">
+        <div><label for="pPool">Pula online (osób)</label><input id="pPool" type="number" min="0"></div>
+        <div><label for="pCap">Limit strefy (osób)</label><input id="pCap" type="number" min="1"></div>
+        <div><label for="pLock">Szafki (wspólne ze studiem)</label><input id="pLock" type="number" min="0"></div>
+        <label class="check"><input type="checkbox" id="pOpen"> rezerwacje online włączone</label>
+      </div>
+      <button class="btn primary" style="margin-top:14px" id="pSave">Zapisz</button>
+    </div>
+    <form class="card form" id="ovForm">
+      <h2 style="grid-column:1/-1">Zmiana puli lub blokada w wybranym czasie</h2>
+      <div><label for="oDate">Dzień</label><input id="oDate" type="date" required></div>
+      <div><label for="oFrom">Od</label><input id="oFrom" type="time" value="07:00" required></div>
+      <div><label for="oTo">Do</label><input id="oTo" type="time" value="22:00" required></div>
+      <div><label for="oDays">Przez dni</label><input id="oDays" type="number" min="1" max="60" value="1"></div>
+      <div><label for="oMode">Rodzaj</label><select id="oMode"><option value="pool">inna pula online</option><option value="closed">strefa zamknięta (blokada)</option></select></div>
+      <div id="oPoolBox"><label for="oPool">Pula online w tym czasie</label><input id="oPool" type="number" min="0" value="4"></div>
+      <div><label for="oReason">Powód</label><input id="oReason" placeholder="np. wydarzenie hotelowe"></div>
+      <div style="grid-column:1/-1"><button class="btn primary" type="submit">Dodaj</button></div>
+    </form>
+    <div class="card" style="overflow-x:auto"><table><thead><tr><th>Od</th><th>Do</th><th>Zmiana</th><th>Powód</th><th></th></tr></thead><tbody id="ovList"></tbody></table></div>
+  </div>
+
+  <!-- SZUKAJ -->
+  <div data-p="search" hidden>
+    <div class="bar"><div style="flex:1"><label for="sQ">Kod, nazwisko, telefon lub e-mail</label><input id="sQ"></div><button class="btn small" id="sGo">Szukaj</button></div>
+    <div class="card" style="overflow-x:auto"><table><thead><tr><th>Termin</th><th>Gość</th><th>Usługa</th><th>Osoby</th><th>Status</th><th></th></tr></thead><tbody id="sList"></tbody></table></div>
+  </div>
+
+  <!-- USTAWIENIA -->
+  <div data-p="settings" hidden>
+    <form class="card form" id="setForm">
+      <div><label for="sOpen">Otwarcie</label><input id="sOpen" type="time"></div>
+      <div><label for="sClose">Zamknięcie</label><input id="sClose" type="time"></div>
+      <div><label for="sLast">Ostatnie wejście</label><input id="sLast" type="time"></div>
+      <div><label for="sSlot">Wejścia co (min)</label><select id="sSlot"><option>15</option><option>30</option><option>60</option></select></div>
+      <div><label for="sHor">Rezerwacje na ile dni naprzód</label><input id="sHor" type="number" min="1" max="180"></div>
+      <div><label for="sLead">Najpóźniej (min przed wejściem)</label><input id="sLead" type="number" min="0"></div>
+      <div><label for="sCancel">Odwołanie online do (h przed)</label><input id="sCancel" type="number" min="0"></div>
+      <div><label for="sMax">Max osób w rezerwacji</label><input id="sMax" type="number" min="1" max="12"></div>
+      <div><label for="sHHf">Happy Hour od</label><input id="sHHf" type="time"></div>
+      <div><label for="sHHt">Happy Hour do</label><input id="sHHt" type="time"></div>
+      <fieldset style="grid-column:1/-1;border:0;padding:0;margin:0"><legend style="font-weight:500;margin-bottom:6px">Happy Hour w dni</legend><div id="sHHd" class="bar"></div></fieldset>
+      <div style="grid-column:1/-1"><label for="sInfo">Komunikat na stronie rezerwacji (opcjonalnie)</label><input id="sInfo" maxlength="300" placeholder="np. 24.12 strefa czynna do 14:00"></div>
+      <div style="grid-column:1/-1"><button class="btn primary" type="submit">Zapisz ustawienia</button></div>
+    </form>
+    <div class="card"><h2>Ceny wejść (wyświetlane klientom)</h2><div style="overflow-x:auto"><table><thead><tr><th>Wejście</th><th>Cena HH</th><th>Cena standard</th><th>Aktywne</th></tr></thead><tbody id="svcList"></tbody></table></div>
+      <button class="btn primary" style="margin-top:12px" id="svcSave">Zapisz ceny</button></div>
+    <div class="card"><h2>RODO</h2><p class="hint">Anonimizuje dane osobowe w rezerwacjach starszych niż 12 miesięcy. Statystyki zostają.</p><button class="btn" id="anon">Anonimizuj stare rezerwacje</button></div>
+  </div>
+</section>
+</main>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+(()=>{'use strict';
+const C=window.ODNOVA,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],TZ='Europe/Warsaw';
+const sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_KEY,{auth:{persistSession:true}});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),3200)};
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(new Date());
+const addDays=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const hm=d=>new Intl.DateTimeFormat('pl-PL',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}).format(new Date(d));
+const dt=d=>new Intl.DateTimeFormat('pl-PL',{timeZone:TZ,weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(d));
+// czas lokalny Warszawa -> ISO z poprawnym przesunięciem
+function localISO(date,time){
+  const guess=new Date(date+'T'+time+':00Z');
+  const parts=new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(guess);
+  const g=k=>+parts.find(p=>p.type===k).value;
+  const asLocal=Date.UTC(g('year'),g('month')-1,g('day'),g('hour'),g('minute'));
+  return new Date(guess.getTime()-(asLocal-guess.getTime())).toISOString();
+}
+let S={},SVC=[],session=null;
+const STAT={confirmed:'potwierdzona',arrived:'przyszedł',no_show:'nie przyszedł',cancelled:'odwołana'};
+
+async function boot(){
+  const {data}=await sb.auth.getSession();session=data.session;
+  if(!session){$('#loginBox').hidden=false;$('#app').hidden=true;$('#logout').hidden=true;$('#who').textContent='';return}
+  const {data:ok}=await sb.rpc('is_staff');
+  if(!ok){$('#loginBox').hidden=false;$('#lErr').innerHTML='<div class="err">To konto nie ma uprawnień recepcji. Poproś administratora o dodanie do personelu.</div>';await sb.auth.signOut();return}
+  $('#loginBox').hidden=true;$('#app').hidden=false;$('#logout').hidden=false;$('#who').textContent=session.user.email;
+  await loadSettings();$('#dDay').value=today();$('#aDate').value=today();$('#cDate').value=today();$('#oDate').value=today();
+  loadDay();
+}
+$('#loginForm').onsubmit=async e=>{e.preventDefault();$('#lErr').innerHTML='';
+  const {error}=await sb.auth.signInWithPassword({email:$('#lEmail').value.trim(),password:$('#lPass').value});
+  if(error){$('#lErr').innerHTML='<div class="err">Nieprawidłowy e-mail lub hasło.</div>';return}
+  $('#lPass').value='';boot()};
+$('#logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
+
+$$('nav.tabs button').forEach(b=>b.onclick=()=>{$$('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));
+  $$('[data-p]').forEach(p=>p.hidden=p.dataset.p!==b.dataset.t);
+  ({day:loadDay,classes:loadClasses,pool:loadOverrides,add:fillAdd,settings:fillSettings})[b.dataset.t]?.()});
+
+async function loadSettings(){
+  const [{data:s},{data:v}]=await Promise.all([sb.from('settings').select('*').single(),sb.from('services').select('*').order('sort')]);
+  S=s||{};SVC=v||[];
+}
+
+/* ---------- DZIEŃ ---------- */
+async function loadDay(){
+  const d=$('#dDay').value||today();const from=localISO(d,'00:00'),to=localISO(addDays(d,1),'00:00');
+  const [{data:rows,error},{data:load}]=await Promise.all([
+    sb.from('bookings').select('*,services(name),class_sessions(title,instructor)').gte('starts_at',from).lt('starts_at',to).order('starts_at'),
+    sb.rpc('staff_day_load',{p_day:d})]);
+  if(error){toast(error.message);return}
+  const show=$('#dShowCancelled').checked;
+  const act=rows.filter(r=>r.status!=='cancelled');
+  const sum=k=>act.filter(k).reduce((a,r)=>a+r.guests,0);
+  const peak=(load||[]).reduce((a,x)=>Math.max(a,x.total),0);
+  $('#kpi').innerHTML=`<div><b>${act.length}</b>rezerwacji</div><div><b>${sum(r=>r.kind==='spa')}</b>osób w strefie SPA</div><div><b>${sum(r=>r.kind==='class')}</b>osób na zajęciach</div><div><b>${peak}/${S.spa_capacity}</b>szczyt obłożenia</div><div><b>${sum(r=>r.status==='arrived')}</b>przyszło</div>`;
+  const ch=$('#chart');ch.innerHTML='';const cap=S.spa_capacity||12,top=Math.max(cap,peak)+1;
+  (load||[]).forEach(x=>{const c=document.createElement('div');c.className='col';c.title=`${x.t}: ${x.total} os. (online ${x.online}), pula ${x.pool}, zajęcia ${x.classes}`;
+    c.innerHTML=`<div class="tot" style="height:${(x.total-x.online)/top*100}%"></div><div class="onl" style="height:${x.online/top*100}%"></div>`;ch.append(c)});
+  const capL=document.createElement('div');capL.className='cap';capL.style.bottom=(cap/top*100)+'%';ch.append(capL);
+  const pl=document.createElement('div');pl.className='pl';pl.style.bottom=((S.online_pool||0)/top*100)+'%';ch.append(pl);
+  $('#axis').innerHTML=(load||[]).filter((x,i)=>i%8===0).map(x=>`<span>${x.t}</span>`).join('');
+  $('#dList').innerHTML=rows.filter(r=>show||r.status!=='cancelled').map(rowHtml).join('')||'<tr><td colspan="6" class="hint">Brak rezerwacji w tym dniu.</td></tr>';
+}
+function rowHtml(r){
+  const what=r.kind==='spa'?(r.services?.name||r.service_code).replace('Strefa SPA · ',''):(r.class_sessions?.title||'Zajęcia');
+  return `<tr data-id="${r.id}"><td><b>${hm(r.starts_at)}</b>–${hm(r.ends_at)}<span class="sub">${new Intl.DateTimeFormat('pl-PL',{timeZone:TZ,day:'numeric',month:'short'}).format(new Date(r.starts_at))}</span></td>
+   <td><b>${esc(r.name)}</b><span class="sub">${esc(r.phone)} · ${esc(r.email)}</span>${r.note?`<span class="sub">„${esc(r.note)}”</span>`:''}</td>
+   <td>${esc(what)}<span class="sub">kod ${r.code} <span class="tag ${r.source==='online'?'online':r.source==='hotel'?'hotel':''}">${r.source}</span></span></td>
+   <td>${r.guests}</td><td><span class="tag ${r.status}">${STAT[r.status]}</span></td>
+   <td><div class="acts">${r.status!=='arrived'&&r.status!=='cancelled'?'<button data-a="arrived">przyszedł</button>':''}${r.status==='confirmed'?'<button data-a="no_show">nie przyszedł</button><button data-a="cancelled">odwołaj</button>':''}${r.status!=='confirmed'?'<button data-a="confirmed">przywróć</button>':''}</div></td></tr>`;
+}
+async function setStatus(id,st){
+  const patch={status:st};if(st==='cancelled')patch.cancelled_at=new Date().toISOString();
+  const {error}=await sb.from('bookings').update(patch).eq('id',id);
+  if(error)toast(error.message);else{toast('Zapisano: '+STAT[st]);loadDay();if(!$('[data-p="search"]').hidden)search()}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.acts button[data-a]');if(!b)return;const tr=b.closest('tr[data-id]');if(tr)setStatus(tr.dataset.id,b.dataset.a)});
+$('#dDay').onchange=loadDay;$('#dShowCancelled').onchange=loadDay;
+$('#dPrev').onclick=()=>{$('#dDay').value=addDays($('#dDay').value,-1);loadDay()};
+$('#dNext').onclick=()=>{$('#dDay').value=addDays($('#dDay').value,1);loadDay()};
+$('#dToday').onclick=()=>{$('#dDay').value=today();loadDay()};
+setInterval(()=>{if(!$('#app').hidden&&!$('[data-p="day"]').hidden)loadDay()},60000);
+
+/* ---------- DODAJ ---------- */
+async function fillAdd(){
+  $('#aSvc').innerHTML=SVC.map(s=>`<option value="${s.code}">${esc(s.name)}</option>`).join('');
+  const {data}=await sb.from('class_sessions').select('*').eq('active',true).gte('starts_at',new Date(Date.now()-3600e3).toISOString()).order('starts_at').limit(100);
+  $('#aCls').innerHTML=(data||[]).map(c=>`<option value="${c.id}">${dt(c.starts_at)} · ${esc(c.title)}</option>`).join('')||'<option value="">brak zajęć w grafiku</option>';
+}
+$('#aKind').onchange=()=>{const cl=$('#aKind').value==='class';$('#aSvcBox').hidden=cl;$('#aClsBox').hidden=!cl;$('#aDateBox').hidden=cl;$('#aTimeBox').hidden=cl};
+$('#addForm').onsubmit=async e=>{e.preventDefault();$('#aErr').innerHTML='';
+  const p={kind:$('#aKind').value,guests:+$('#aGuests').value||1,name:$('#aName').value,phone:$('#aPhone').value,email:$('#aEmail').value,note:$('#aNote').value,source:$('#aSource').value,force:$('#aForce').checked,status:$('#aArrived').checked?'arrived':'confirmed'};
+  if(p.kind==='spa'){p.service=$('#aSvc').value;p.starts_at=localISO($('#aDate').value,$('#aTime').value)}else p.session_id=$('#aCls').value;
+  const {data,error}=await sb.rpc('staff_create_booking',{p});
+  if(error){$('#aErr').innerHTML='<div class="err">'+esc(error.message)+'</div>';return}
+  toast('Dodano rezerwację '+data.code);$('#addForm').reset();$('#aDate').value=today();$('#aKind').onchange();
+};
+
+/* ---------- ZAJĘCIA ---------- */
+async function loadClasses(){
+  const {data:cls}=await sb.from('class_sessions').select('*').gte('starts_at',new Date(Date.now()-86400e3).toISOString()).order('starts_at').limit(200);
+  const ids=(cls||[]).map(c=>c.id);let cnt={};
+  if(ids.length){const {data:b}=await sb.from('bookings').select('session_id,guests,status').in('session_id',ids).in('status',['confirmed','arrived']);(b||[]).forEach(x=>cnt[x.session_id]=(cnt[x.session_id]||0)+x.guests)}
+  $('#clsList').innerHTML=(cls||[]).map(c=>`<tr data-c="${c.id}"><td>${dt(c.starts_at)}<span class="sub">${c.minutes} min</span></td><td><b>${esc(c.title)}</b><span class="sub">${esc(c.instructor)}</span></td>
+   <td>${cnt[c.id]||0} / ${c.capacity}${c.active?'':' <span class="tag cancelled">ukryte</span>'}</td><td><div class="acts"><button data-ca="${c.active?'hide':'show'}">${c.active?'ukryj':'pokaż'}</button>${cnt[c.id]?'':'<button data-ca="del">usuń</button>'}</div></td></tr>`).join('')||'<tr><td colspan="4" class="hint">Brak zajęć w grafiku. Dodaj je powyżej.</td></tr>';
+}
+$('#clsList').onclick=async e=>{const b=e.target.closest('button[data-ca]');if(!b)return;const id=b.closest('tr').dataset.c;let r;
+  if(b.dataset.ca==='del'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='na pewno?';return}r=await sb.from('class_sessions').delete().eq('id',id)}
+  else r=await sb.from('class_sessions').update({active:b.dataset.ca==='show'}).eq('id',id);
+  if(r.error)toast(r.error.message);else loadClasses()};
+$('#clsForm').onsubmit=async e=>{e.preventDefault();const n=+$('#cRep').value,rows=[];
+  for(let i=0;i<n;i++)rows.push({title:$('#cTitle').value.trim(),instructor:$('#cInstr').value.trim(),starts_at:localISO(addDays($('#cDate').value,7*i),$('#cTime').value),minutes:+$('#cMin').value,capacity:+$('#cCap').value,price_hh:$('#cHH').value||null,price_std:$('#cStd').value||null});
+  const {error}=await sb.from('class_sessions').insert(rows);if(error){toast(error.message);return}toast(`Dodano ${n} ${n===1?'termin':'terminów'}`);loadClasses()};
+
+/* ---------- PULA ---------- */
+async function loadOverrides(){
+  await loadSettings();$('#pPool').value=S.online_pool;$('#pCap').value=S.spa_capacity;$('#pLock').value=S.lockers;$('#pOpen').checked=S.booking_open;
+  const {data}=await sb.from('pool_overrides').select('*').gte('ends_at',new Date().toISOString()).order('starts_at');
+  $('#ovList').innerHTML=(data||[]).map(o=>`<tr data-o="${o.id}"><td>${dt(o.starts_at)}</td><td>${dt(o.ends_at)}</td><td>${o.closed?'<b>strefa zamknięta</b>':'pula online: '+o.online_pool}</td><td>${esc(o.reason)}</td><td><div class="acts"><button data-od="1">usuń</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="hint">Brak zaplanowanych zmian.</td></tr>';
+}
+$('#pSave').onclick=async()=>{const {error}=await sb.from('settings').update({online_pool:+$('#pPool').value,spa_capacity:+$('#pCap').value,lockers:+$('#pLock').value,booking_open:$('#pOpen').checked,updated_at:new Date().toISOString()}).eq('id',1);
+  if(error)toast(error.message);else{toast('Zapisano pulę');loadSettings()}};
+$('#oMode').onchange=()=>$('#oPoolBox').hidden=$('#oMode').value==='closed';
+$('#ovForm').onsubmit=async e=>{e.preventDefault();const n=+$('#oDays').value||1,rows=[];
+  for(let i=0;i<n;i++){const d=addDays($('#oDate').value,i);rows.push({starts_at:localISO(d,$('#oFrom').value),ends_at:localISO(d,$('#oTo').value),closed:$('#oMode').value==='closed',online_pool:$('#oMode').value==='closed'?null:+$('#oPool').value,reason:$('#oReason').value})}
+  const {error}=await sb.from('pool_overrides').insert(rows);if(error){toast(error.message);return}toast('Dodano');loadOverrides()};
+$('#ovList').onclick=async e=>{const b=e.target.closest('button[data-od]');if(!b)return;const {error}=await sb.from('pool_overrides').delete().eq('id',b.closest('tr').dataset.o);if(error)toast(error.message);else loadOverrides()};
+
+/* ---------- SZUKAJ ---------- */
+async function search(){const q=$('#sQ').value.trim();if(q.length<2)return;
+  const like='%'+q.replace(/[%_,()]/g,'')+'%';
+  const {data,error}=await sb.from('bookings').select('*,services(name),class_sessions(title,instructor)').or(`code.ilike.${like},name.ilike.${like},phone.ilike.${like},email.ilike.${like}`).order('starts_at',{ascending:false}).limit(100);
+  if(error){toast(error.message);return}
+  $('#sList').innerHTML=data.map(rowHtml).join('')||'<tr><td colspan="6" class="hint">Nic nie znaleziono.</td></tr>'}
+$('#sGo').onclick=search;$('#sQ').onkeydown=e=>{if(e.key==='Enter')search()};
+
+/* ---------- USTAWIENIA ---------- */
+const t5=v=>(v||'').slice(0,5);
+async function fillSettings(){await loadSettings();
+  $('#sOpen').value=t5(S.open_time);$('#sClose').value=t5(S.close_time);$('#sLast').value=t5(S.last_entry);$('#sSlot').value=S.slot_minutes;$('#sHor').value=S.horizon_days;$('#sLead').value=S.min_lead_minutes;$('#sCancel').value=S.cancel_hours;$('#sMax').value=S.max_guests;$('#sHHf').value=t5(S.hh_from);$('#sHHt').value=t5(S.hh_to);$('#sInfo').value=S.info_text||'';
+  $('#sHHd').innerHTML=['pn','wt','śr','cz','pt','sb','nd'].map((n,i)=>`<label class="check"><input type="checkbox" value="${i+1}" ${S.hh_days?.includes(i+1)?'checked':''}> ${n}</label>`).join('');
+  $('#svcList').innerHTML=SVC.map(s=>`<tr data-s="${s.code}"><td>${esc(s.name)}</td><td><input type="number" step="0.01" data-f="price_hh" value="${s.price_hh??''}" style="max-width:120px"></td><td><input type="number" step="0.01" data-f="price_std" value="${s.price_std??''}" style="max-width:120px"></td><td><input type="checkbox" data-f="active" ${s.active?'checked':''} style="width:20px;height:20px"></td></tr>`).join('');
+}
+$('#setForm').onsubmit=async e=>{e.preventDefault();
+  const {error}=await sb.from('settings').update({open_time:$('#sOpen').value,close_time:$('#sClose').value,last_entry:$('#sLast').value,slot_minutes:+$('#sSlot').value,horizon_days:+$('#sHor').value,min_lead_minutes:+$('#sLead').value,cancel_hours:+$('#sCancel').value,max_guests:+$('#sMax').value,hh_from:$('#sHHf').value,hh_to:$('#sHHt').value,hh_days:$$('#sHHd input:checked').map(i=>+i.value),info_text:$('#sInfo').value,updated_at:new Date().toISOString()}).eq('id',1);
+  if(error)toast(error.message);else{toast('Zapisano ustawienia');loadSettings()}};
+$('#svcSave').onclick=async()=>{for(const tr of $$('#svcList tr')){const row={};tr.querySelectorAll('[data-f]').forEach(i=>row[i.dataset.f]=i.type==='checkbox'?i.checked:(i.value===''?null:+i.value));
+  const {error}=await sb.from('services').update(row).eq('code',tr.dataset.s);if(error){toast(error.message);return}}toast('Zapisano ceny');loadSettings()};
+$('#anon').onclick=async()=>{const {data,error}=await sb.rpc('anonymize_old',{p_months:12});toast(error?error.message:`Zanonimizowano: ${data}`)};
+
+sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT'){$('#app').hidden=true;$('#loginBox').hidden=false}});
+boot();
+})();
+</script>
+</body>
+</html>

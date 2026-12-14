@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twoja rezerwacja – odnova</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="odnova-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>.det{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:16px 0}.det dt{color:var(--muted)}.det dd{margin:0;font-weight:500}.st{display:inline-block;padding:3px 12px;border-radius:999px;font-size:14px;font-weight:600}.st.confirmed{background:var(--ok-soft);color:var(--ok)}.st.cancelled{background:var(--sand);color:var(--muted)}</style>
+</head>
+<body>
+<header class="top"><a href="#" class="site"><img src="odnova-logo.png" alt="odnova SPA i studio ruchu" width="160" height="38"></a><a class="back" href="./">Nowa rezerwacja</a></header>
+<main class="wrap">
+  <span class="eyebrow">Twoja rezerwacja</span>
+  <h1>Zarządzaj rezerwacją</h1>
+  <div id="box" class="card" aria-live="polite"><p class="muted">Wczytuję…</p></div>
+  <form id="find" class="card" hidden>
+    <p>Wpisz kod z e-maila z potwierdzeniem. Link z e-maila otwiera tę stronę automatycznie.</p>
+    <label for="code">Kod rezerwacji</label><input id="code" maxlength="8" autocomplete="off" style="text-transform:uppercase">
+    <p class="hint">Bez linku z e-maila nie odwołasz rezerwacji online. Zadzwoń lub napisz do recepcji.</p>
+  </form>
+</main>
+<script src="config.js"></script>
+<script>
+(()=>{const C=window.ODNOVA,$=s=>document.querySelector(s),TZ='Europe/Warsaw';
+document.querySelector('.site').href=C.SITE;
+const q=new URLSearchParams(location.search),code=q.get('c')||'',token=q.get('t')||'';
+async function rpc(fn,a){const h={'apikey':C.SUPABASE_KEY,'Content-Type':'application/json'};if(C.SUPABASE_KEY.startsWith('eyJ'))h.Authorization='Bearer '+C.SUPABASE_KEY;
+  const r=await fetch(C.SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(a)});const j=await r.json().catch(()=>null);if(!r.ok)throw new Error((j&&j.message)||'Błąd połączenia.');return j}
+const f=(d,o)=>new Intl.DateTimeFormat('pl-PL',Object.assign({timeZone:TZ},o)).format(new Date(d));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){
+  if(!code||!token){$('#box').hidden=true;$('#find').hidden=false;return}
+  let b;try{b=await rpc('get_booking',{p_code:code,p_token:token})}catch(e){$('#box').innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
+  if(!b){$('#box').innerHTML='<div class="err">Nie znaleziono rezerwacji. Sprawdź link z e-maila.</div>';return}
+  const st={confirmed:'potwierdzona',cancelled:'odwołana',arrived:'zrealizowana',no_show:'nieodbyta'}[b.status]||b.status;
+  $('#box').innerHTML=`<span class="st ${b.status}">${st}</span>
+   <dl class="det"><dt>Kod</dt><dd>${esc(b.code)}</dd><dt>Co</dt><dd>${esc(b.what)}</dd>
+   <dt>Kiedy</dt><dd>${f(b.starts_at,{weekday:'long',day:'numeric',month:'long'})}, ${f(b.starts_at,{hour:'2-digit',minute:'2-digit'})}–${f(b.ends_at,{hour:'2-digit',minute:'2-digit'})}</dd>
+   <dt>Osoby</dt><dd>${b.guests}</dd><dt>Na nazwisko</dt><dd>${esc(b.name)}</dd></dl>
+   <div id="act"></div>`;
+  const act=$('#act');
+  if(b.status==='confirmed'&&b.can_cancel){
+    act.innerHTML=`<p>Możesz bezpłatnie odwołać rezerwację do ${b.cancel_hours} h przed wizytą.</p><button class="btn" id="cancel">Odwołaj rezerwację</button><div id="msg" role="alert"></div>`;
+    $('#cancel').onclick=async()=>{const btn=$('#cancel');
+      if(btn.dataset.sure!=='1'){btn.dataset.sure='1';btn.textContent='Na pewno odwołać? Kliknij ponownie';btn.classList.add('primary');return}
+      btn.disabled=true;btn.textContent='Odwołuję…';
+      try{await rpc('cancel_booking',{p_code:code,p_token:token});
+        fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,token,event:'cancelled'})}).catch(()=>{});
+        load()}catch(e){$('#msg').innerHTML='<div class="err">'+esc(e.message)+'</div>';btn.disabled=false;btn.textContent='Odwołaj rezerwację'}};
+  }else if(b.status==='confirmed'){
+    act.innerHTML=`<div class="notice">Do wizyty zostało mniej niż ${b.cancel_hours} h, więc nie odwołasz jej online. Jeśli nie możesz przyjść, napisz na <a href="mailto:${C.EMAIL}">${C.EMAIL}</a>${C.PHONE?' lub zadzwoń: '+C.PHONE:''}.</div>`;
+  }else if(b.status==='cancelled'){act.innerHTML=`<p class="ok">Rezerwacja została odwołana. Dziękujemy za informację.</p><a class="btn primary" href="./">Zarezerwuj inny termin</a>`}
+}
+load();})();
+</script>
+</body>
+</html>

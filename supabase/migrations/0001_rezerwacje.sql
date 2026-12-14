@@ -240,7 +240,7 @@ end $$;
 
 -- utworzenie rezerwacji (z blokadą przed podwójną rezerwacją ostatniego miejsca)
 create or replace function public.create_booking(p jsonb) returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = public, extensions as $$
 declare s settings; sv services; cs class_sessions; st timestamptz; en timestamptz; g int; f int; c text; b bookings;
         v_name text := btrim(coalesce(p->>'name','')); v_phone text := regexp_replace(coalesce(p->>'phone',''),'[^0-9+]','','g');
         v_email text := lower(btrim(coalesce(p->>'email',''))); active_cnt int;
@@ -323,7 +323,7 @@ end $$;
 
 -- rezerwacja przez recepcję (bez limitu puli online, ale w granicach pojemności)
 create or replace function public.staff_create_booking(p jsonb) returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = public, extensions as $$
 declare s settings; sv services; cs class_sessions; st timestamptz; en timestamptz; g int; f int; c text; b bookings; l record; t timestamptz;
 begin
   if not is_staff() then raise exception 'Brak uprawnień.'; end if;

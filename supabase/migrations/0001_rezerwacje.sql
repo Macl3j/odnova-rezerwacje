@@ -238,19 +238,43 @@ begin
                             'rezerwacje_online', s.booking_open, 'kolejne', res);
 end $$;
 
+-- normalizacja i weryfikacja telefonu: zwraca numer w formacie +48XXXXXXXXX / +CCxxxx albo NULL
+create or replace function public._norm_phone(raw text) returns text
+language plpgsql immutable as $$
+declare d text; n text;
+begin
+  d := regexp_replace(coalesce(raw,''), '[\s().\-/]', '', 'g');
+  if d ~ '^00' then d := '+' || substr(d,3); end if;
+  if d ~ '^[0-9]{9}$' then d := '+48' || d; end if;
+  if d ~ '^48[0-9]{9}$' then d := '+' || d; end if;
+  if d !~ '^\+[1-9][0-9]{7,14}$' then return null; end if;
+  n := case when d ~ '^\+48' then substr(d,4) else substr(d,2) end;
+  if d ~ '^\+48' and (n !~ '^[1-9][0-9]{8}$') then return null; end if;          -- polski numer: 9 cyfr, bez 0 na początku
+  if n ~ '^(\d)\1+$' then return null; end if;                                    -- same te same cyfry
+  if n in ('123456789','987654321','012345678','111222333','123123123') then return null; end if;
+  return d;
+end $$;
+
+create or replace function public._valid_email(e text) returns boolean
+language sql immutable as $$
+  select coalesce(e,'') ~* '^[a-z0-9._%+\-]+@[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?)*\.[a-z]{2,}$'
+     and char_length(e) <= 120 and e !~ '\.\.' and e !~* '@(example|test)\.(com|pl)$';
+$$;
+
 -- utworzenie rezerwacji (z blokadą przed podwójną rezerwacją ostatniego miejsca)
 create or replace function public.create_booking(p jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = public, extensions as $$
 declare s settings; sv services; cs class_sessions; st timestamptz; en timestamptz; g int; f int; c text; b bookings;
-        v_name text := btrim(coalesce(p->>'name','')); v_phone text := regexp_replace(coalesce(p->>'phone',''),'[^0-9+]','','g');
+        v_name text := regexp_replace(btrim(coalesce(p->>'name','')),'\s+',' ','g'); v_phone text := _norm_phone(p->>'phone');
         v_email text := lower(btrim(coalesce(p->>'email',''))); active_cnt int;
 begin
   select * into s from settings;
   if not s.booking_open then raise exception 'Rezerwacje online są chwilowo wyłączone. Zadzwoń lub napisz do recepcji.'; end if;
   if coalesce((p->>'consent')::boolean,false) is not true then raise exception 'Zaznacz zgodę na przetwarzanie danych w celu rezerwacji.'; end if;
   if coalesce(p->>'website','') <> '' then raise exception 'Błąd formularza.'; end if; -- pułapka na boty
-  if char_length(v_name) < 2 or char_length(v_phone) < 9 or v_email !~* '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
-    raise exception 'Podaj imię, numer telefonu i poprawny e-mail.'; end if;
+  if char_length(v_name) < 3 or v_name !~ '[[:alpha:]].*[[:alpha:]]' then raise exception 'Podaj imię i nazwisko – potrzebujemy ich, aby rozpoznać rezerwację w recepcji.'; end if;
+  if v_phone is null then raise exception 'Podaj prawdziwy numer telefonu (np. 600 100 200 lub +49 …). Zadzwonimy w razie zmian w rezerwacji.'; end if;
+  if not _valid_email(v_email) then raise exception 'Podaj poprawny adres e-mail – wyślemy na niego potwierdzenie i link do odwołania.'; end if;
   g := coalesce((p->>'guests')::int, 1);
   if g < 1 or g > s.max_guests then raise exception 'Jedna rezerwacja może obejmować od 1 do % osób.', s.max_guests; end if;
 
@@ -329,6 +353,10 @@ begin
   if not is_staff() then raise exception 'Brak uprawnień.'; end if;
   select * into s from settings;
   g := greatest(coalesce((p->>'guests')::int,1),1);
+  if char_length(btrim(coalesce(p->>'name',''))) < 2 then raise exception 'Podaj imię i nazwisko gościa.'; end if;
+  if coalesce(p->>'source','recepcja') <> 'hotel' and _norm_phone(p->>'phone') is null then
+    raise exception 'Podaj poprawny numer telefonu gościa (dla gości hotelu telefon nie jest wymagany).'; end if;
+  if coalesce(btrim(p->>'email'),'') <> '' and not _valid_email(lower(btrim(p->>'email'))) then raise exception 'Adres e-mail jest niepoprawny – popraw go lub zostaw puste.'; end if;
   perform pg_advisory_xact_lock(hashtext('odnova-booking'));
   if p->>'kind' = 'class' then
     select * into cs from class_sessions where id = (p->>'session_id')::uuid;
@@ -350,7 +378,7 @@ begin
   end loop;
   insert into bookings(code,kind,service_code,session_id,starts_at,ends_at,guests,name,phone,email,note,source,status)
   values (c, case when p->>'kind'='class' then 'class' else 'spa' end, sv.code, cs.id, st, en, g,
-          coalesce(nullif(btrim(p->>'name'),''),'Gość'), coalesce(nullif(regexp_replace(coalesce(p->>'phone',''),'[^0-9+]','','g'),''),'0000000'),
+          btrim(p->>'name'), coalesce(_norm_phone(p->>'phone'),'brak (hotel)'),
           coalesce(nullif(lower(btrim(p->>'email')),''),'brak@spaodnova.pl'), left(coalesce(p->>'note',''),300),
           coalesce(nullif(p->>'source',''),'recepcja'), coalesce(nullif(p->>'status',''),'confirmed'))
   returning * into b;

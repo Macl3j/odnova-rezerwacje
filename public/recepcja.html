@@ -89,8 +89,8 @@ td .sub{display:block;color:var(--muted);font-size:13px}
       <div id="aDateBox"><label for="aDate">Dzień</label><input id="aDate" type="date"></div>
       <div id="aTimeBox"><label for="aTime">Godzina</label><input id="aTime" type="time" step="900" value="10:00"></div>
       <div><label for="aGuests">Osoby / pary</label><input id="aGuests" type="number" min="1" max="12" value="1"></div>
-      <div><label for="aName">Imię i nazwisko</label><input id="aName" maxlength="80"></div>
-      <div><label for="aPhone">Telefon</label><input id="aPhone" type="tel" maxlength="20"></div>
+      <div><label for="aName">Imię i nazwisko <span style="color:var(--ember)">*</span></label><input id="aName" maxlength="80"></div>
+      <div><label for="aPhone">Telefon <span style="color:var(--ember)">*</span></label><input id="aPhone" type="tel" maxlength="20" placeholder="wymagany (poza gośćmi hotelu)"></div>
       <div><label for="aEmail">E-mail</label><input id="aEmail" type="email"></div>
       <div><label for="aSource">Źródło</label><select id="aSource"><option value="recepcja">recepcja</option><option value="telefon">telefon</option><option value="hotel">gość hotelu</option></select></div>
       <div><label for="aNote">Uwagi</label><input id="aNote" maxlength="300"></div>

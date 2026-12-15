@@ -58,6 +58,10 @@
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px;margin-top:14px}
 .check input{width:20px;height:20px;margin-top:2px;flex:0 0 auto}
 .done{text-align:center}
+.req{color:var(--ember);font-weight:600}
+.fh{display:block;margin-top:5px}
+.fh.bad{color:var(--bad);font-weight:500}
+input[aria-invalid="true"]{border-color:var(--bad)}
 .code{font-family:var(--display);font-size:clamp(40px,8vw,64px);letter-spacing:.12em;margin:8px 0}
 .muted{color:var(--muted)}
 .empty{padding:18px;border-radius:14px;background:var(--sand);color:var(--muted);text-align:center}
@@ -125,9 +129,12 @@
       <p class="step">3 · Twoje dane</p>
       <div class="summary" id="summary"><span class="muted">Wybierz termin powyżej.</span></div>
       <div class="grid2" style="margin-top:18px">
-        <div><label for="fName">Imię i nazwisko</label><input id="fName" name="name" autocomplete="name" required maxlength="80"></div>
-        <div><label for="fPhone">Telefon</label><input id="fPhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required maxlength="20" placeholder="np. 600 100 200"></div>
-        <div><label for="fEmail">E-mail</label><input id="fEmail" name="email" type="email" autocomplete="email" required maxlength="120"></div>
+        <div><label for="fName">Imię i nazwisko <span class="req" aria-hidden="true">*</span></label><input id="fName" name="name" autocomplete="name" required aria-required="true" maxlength="80" aria-describedby="fNameHint">
+          <span class="hint fh" id="fNameHint">Po nim rozpoznamy Cię w recepcji.</span></div>
+        <div><label for="fPhone">Telefon <span class="req" aria-hidden="true">*</span></label><input id="fPhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required aria-required="true" maxlength="20" placeholder="np. 600 100 200" aria-describedby="fPhoneHint">
+          <span class="hint fh" id="fPhoneHint">Zadzwonimy, jeśli coś się zmieni, np. przerwa techniczna.</span></div>
+        <div><label for="fEmail">E-mail <span class="req" aria-hidden="true">*</span></label><input id="fEmail" name="email" type="email" autocomplete="email" required aria-required="true" maxlength="120" aria-describedby="fEmailHint">
+          <span class="hint fh" id="fEmailHint">Wyślemy potwierdzenie i link do odwołania.</span></div>
         <div><label for="fNote">Uwagi <span class="hint">(opcjonalnie)</span></label><input id="fNote" name="note" maxlength="300" placeholder="np. pierwsza wizyta"></div>
       </div>
       <div class="sr" aria-hidden="true"><label for="fWeb">Strona www</label><input id="fWeb" name="website" tabindex="-1" autocomplete="off"></div>
@@ -135,6 +142,7 @@
         <span>Zgadzam się na przetwarzanie moich danych przez ODNOVA sp. z o.o. w celu obsługi rezerwacji. Zasady: <a href="#" id="privacyLink" target="_blank" rel="noopener">polityka prywatności</a>.</span></label>
       <label class="check"><input type="checkbox" id="fRules" required>
         <span>Znam <a href="#" id="rulesLink" target="_blank" rel="noopener">regulamin strefy</a>. Rezerwację odwołam najpóźniej <span class="cancelH2">24</span> h przed wizytą.</span></label>
+      <p class="hint" style="margin-top:10px"><span class="req">*</span> pola wymagane</p>
       <div id="formErr" role="alert"></div>
       <div class="row"><button class="btn primary" id="submit" type="submit" disabled>Rezerwuję</button><span class="hint">Płatność na miejscu, w recepcji.</span></div>
     </form>
@@ -305,17 +313,31 @@ function updateSummary(){
   $('#summary').innerHTML=c?`<span>${c.text}</span>${c.price?`<b>${c.price} · płatne na miejscu</b>`:''}`:'<span class="muted">Wybierz termin powyżej.</span>';
   validate();
 }
+function normPhone(raw){let d=String(raw||'').replace(/[\s().\-\/]/g,'');if(/^00/.test(d))d='+'+d.slice(2);if(/^\d{9}$/.test(d))d='+48'+d;if(/^48\d{9}$/.test(d))d='+'+d;
+  if(!/^\+[1-9]\d{7,14}$/.test(d))return null;const n=d.startsWith('+48')?d.slice(3):d.slice(1);
+  if(d.startsWith('+48')&&!/^[1-9]\d{8}$/.test(n))return null;if(/^(\d)\1+$/.test(n))return null;if(['123456789','987654321','012345678','111222333','123123123'].includes(n))return null;return d}
+const okName=v=>{v=v.trim().replace(/\s+/g,' ');return v.length>=3&&/\p{L}.*\p{L}/u.test(v)};
+const okEmail=v=>/^[a-z0-9._%+\-]+@[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?)*\.[a-z]{2,}$/i.test(v.trim())&&!/\.\./.test(v);
+const FIELDS={fName:[okName,'Podaj imię i nazwisko.','Po nim rozpoznamy Cię w recepcji.'],
+  fPhone:[v=>!!normPhone(v),'Podaj prawdziwy numer, np. 600 100 200 lub +49 151 …','Zadzwonimy, jeśli coś się zmieni, np. przerwa techniczna.'],
+  fEmail:[okEmail,'Podaj poprawny adres e-mail, np. jan@gmail.com.','Wyślemy potwierdzenie i link do odwołania.']};
+function fieldState(id,show){const [fn,bad,good]=FIELDS[id],el=$('#'+id),h=$('#'+id+'Hint'),ok=fn(el.value);
+  if(show&&el.value.trim()!==''){el.setAttribute('aria-invalid',String(!ok));h.textContent=ok?good:bad;h.classList.toggle('bad',!ok)}
+  else if(ok){el.removeAttribute('aria-invalid');h.textContent=good;h.classList.remove('bad')}
+  return ok}
 function validate(){
-  const ok=!!currentChoice()&&CFG&&CFG.booking_open&&$('#fName').value.trim().length>=2&&$('#fPhone').value.replace(/[^0-9]/g,'').length>=9&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($('#fEmail').value.trim())&&$('#fConsent').checked&&$('#fRules').checked;
+  const f=Object.keys(FIELDS).map(id=>fieldState(id,false)).every(Boolean);
+  const ok=!!currentChoice()&&CFG&&CFG.booking_open&&f&&$('#fConsent').checked&&$('#fRules').checked;
   $('#submit').disabled=!ok;
 }
-['#fName','#fPhone','#fEmail','#fConsent','#fRules'].forEach(s=>$(s).addEventListener('input',validate));
+Object.keys(FIELDS).forEach(id=>{$('#'+id).addEventListener('blur',()=>fieldState(id,true));$('#'+id).addEventListener('input',()=>{if($('#'+id).getAttribute('aria-invalid')==='true')fieldState(id,true);validate()})});
+['#fConsent','#fRules'].forEach(s=>$(s).addEventListener('input',validate));
 ['#fConsent','#fRules'].forEach(s=>$(s).addEventListener('change',validate));
 
 $('#form').addEventListener('submit',async e=>{
   e.preventDefault();const c=currentChoice();if(!c)return;
   const btn=$('#submit');btn.disabled=true;btn.textContent='Rezerwuję…';err($('#formErr'),'');
-  const p={name:$('#fName').value,phone:$('#fPhone').value,email:$('#fEmail').value,note:$('#fNote').value,consent:true,website:$('#fWeb').value};
+  const p={name:$('#fName').value.trim().replace(/\s+/g,' '),phone:normPhone($('#fPhone').value),email:$('#fEmail').value,note:$('#fNote').value,consent:true,website:$('#fWeb').value};
   if(state.tab==='spa')Object.assign(p,{kind:'spa',service:state.service.code,starts_at:state.slot.start_at,guests:state.guests});
   else Object.assign(p,{kind:'class',session_id:state.cls.id,guests:state.cguests});
   try{

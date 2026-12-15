@@ -60,8 +60,8 @@ export default async function handler(req, res) {
     // wysyłamy tylko tuż po utworzeniu/odwołaniu – link nie posłuży do zasypywania skrzynki
     const ref = cancelled ? b.cancelled_at : b.created_at;
     if ((cancelled && b.status !== 'cancelled') || !ref || Date.now() - new Date(ref).getTime() > 15 * 60 * 1000)
-      return res.status(200).json({ sent: false, reason: 'expired' });
-    if (!process.env.SMTP_PASS) return res.status(200).json({ sent: false, reason: 'smtp-not-configured' });
+      { console.log('notify skipped (expired)', b.code); return res.status(200).json({ sent: false, reason: 'expired' }); }
+    if (!process.env.SMTP_PASS) { console.log('notify skipped (no SMTP_PASS)'); return res.status(200).json({ sent: false, reason: 'smtp-not-configured' }); }
 
     const tr = nodemailer.createTransport({
       host: process.env.SMTP_HOST || 's68.cyber-folks.pl',
@@ -84,6 +84,7 @@ export default async function handler(req, res) {
       subject: `${cancelled ? 'ODWOŁANA' : 'Nowa'} rezerwacja online ${b.code}: ${when}, ${b.guests} os.`,
       text: `${b.what}\n${when}, osoby: ${b.guests}\n${b.name}, tel. ${b.phone}, ${b.email}\n${b.note ? 'Uwagi: ' + b.note : ''}\nPanel: ${SITE}/recepcja.html`
     }).catch(() => {});
+    console.log('notify sent', b.code, cancelled ? 'cancelled' : 'confirmed');
     return res.status(200).json({ sent: true });
   } catch (e) {
     console.error('notify error', e && e.message);

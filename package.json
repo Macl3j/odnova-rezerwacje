@@ -2,8 +2,13 @@
   "name": "odnova-rezerwacje",
   "private": true,
   "version": "1.0.0",
-  "description": "System rezerwacji online odnova – SPA i studio ruchu (Supabase + Vercel)",
+  "description": "System rezerwacji online odnova \u2013 SPA i studio ruchu (Supabase + Vercel)",
   "type": "module",
-  "dependencies": { "nodemailer": "^6.9.16" },
-  "engines": { "node": ">=20" }
+  "dependencies": {
+    "nodemailer": "^6.9.16",
+    "@supabase/supabase-js": "^2.47.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

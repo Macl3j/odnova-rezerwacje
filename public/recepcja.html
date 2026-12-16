@@ -62,7 +62,18 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--sand)}
     <label for="lEmail">E-mail</label><input id="lEmail" type="email" autocomplete="username" required>
     <label for="lPass" style="margin-top:12px">Hasło</label><input id="lPass" type="password" autocomplete="current-password" required>
     <div id="lErr" role="alert"></div>
-    <button class="btn primary" style="margin-top:16px" type="submit">Zaloguj</button>
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:16px"><button class="btn primary" type="submit">Zaloguj</button>
+      <button type="button" class="btn small" id="forgot" style="border:0;text-decoration:underline">Nie pamiętam hasła</button></div>
+  </form>
+</section>
+<section id="pwBox" class="login card" hidden>
+  <h2>Ustaw swoje hasło</h2>
+  <p class="hint" id="pwWho"></p>
+  <form id="pwForm">
+    <label for="pw1">Nowe hasło (min. 10 znaków)</label><input id="pw1" type="password" autocomplete="new-password" minlength="10" required>
+    <label for="pw2" style="margin-top:12px">Powtórz hasło</label><input id="pw2" type="password" autocomplete="new-password" minlength="10" required>
+    <div id="pwErr" role="alert"></div>
+    <button class="btn primary" style="margin-top:16px" type="submit">Zapisz hasło i wejdź</button>
   </form>
 </section>
 
@@ -179,13 +190,13 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--sand)}
   <!-- PERSONEL (admin) -->
   <div data-p="staff" hidden>
     <div class="card"><h2>Personel i dostęp</h2>
-      <p class="hint">Najpierw załóż konto w Supabase: Authentication → Users → Add user (e-mail, hasło ustala właściciel, zaznacz Auto Confirm). Potem nadaj mu tu rolę.<br>
+      <p class="hint"><b>Zaproś</b>: wpisz e-mail, imię i nazwisko oraz rolę. Osoba dostanie e-mail z linkiem i sama ustawi hasło. <b>Tylko zmień rolę</b>: dla osób, które mają już konto.<br>
       <b>Administrator</b>: wszystko, także personel. <b>Recepcja</b>: rezerwacje, klienci, zajęcia, pula. <b>Instruktor</b>: tylko własne zajęcia, z listą zapisanych, dopisywaniem osób i obecnością.</p>
       <form class="form" id="stForm" style="margin-top:12px">
         <div><label for="stEmail">E-mail konta</label><input id="stEmail" type="email" required></div>
         <div><label for="stName">Imię i nazwisko</label><input id="stName" placeholder="np. Dominika Wieczorek"></div>
         <div><label for="stRole">Rola</label><select id="stRole"><option value="instruktor">instruktor</option><option value="recepcja">recepcja</option><option value="admin">administrator</option></select></div>
-        <div style="align-self:end"><button class="btn primary" type="submit">Zapisz</button></div>
+        <div style="align-self:end;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="submit" data-act="invite">Zaproś (wyślij e-mail)</button><button class="btn" type="submit" data-act="role">Tylko zmień rolę</button></div>
       </form><div id="stErr" role="alert"></div></div>
     <div class="card" style="overflow-x:auto"><table><thead><tr><th>Osoba</th><th>Rola</th><th></th></tr></thead><tbody id="stList"></tbody></table></div>
   </div>
@@ -219,7 +230,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--sand)}
 <script>
 (()=>{'use strict';
 const C=window.ODNOVA,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],TZ='Europe/Warsaw';
-const sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_KEY,{auth:{persistSession:true}});
+const LINK_TYPE=new URLSearchParams(location.hash.slice(1)).get('type');
+const sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_KEY,{auth:{persistSession:true,detectSessionInUrl:true}});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),3200)};
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(new Date());
@@ -240,6 +252,7 @@ const STAT={confirmed:'potwierdzona',arrived:'przyszedł',no_show:'nie przyszed�
 
 async function boot(){
   const {data}=await sb.auth.getSession();session=data.session;
+  if(session&&(LINK_TYPE==='invite'||LINK_TYPE==='recovery')&&!sessionStorage.getItem('pwset')){$('#loginBox').hidden=true;$('#pwBox').hidden=false;$('#pwWho').textContent='Konto: '+session.user.email;$('#pw1').focus();return}
   if(!session){$('#loginBox').hidden=false;$('#app').hidden=true;$('#logout').hidden=true;$('#who').textContent='';return}
   let {data:role,error:re}=await sb.rpc('my_role');
   if(re){const {data:ok}=await sb.rpc('is_staff');role=ok?'recepcja':null} // baza bez migracji 0005
@@ -377,6 +390,20 @@ $('#svcSave').onclick=async()=>{for(const tr of $$('#svcList tr')){const row={};
 $('#anon').onclick=async()=>{const {data,error}=await sb.rpc('anonymize_old',{p_months:12});toast(error?error.message:`Zanonimizowano: ${data}`)};
 
 
+
+/* ---------- hasło: ustawienie i przypomnienie ---------- */
+$('#pwForm').onsubmit=async e=>{e.preventDefault();$('#pwErr').innerHTML='';
+  if($('#pw1').value.length<10){$('#pwErr').innerHTML='<div class="err">Hasło musi mieć co najmniej 10 znaków.</div>';return}
+  if($('#pw1').value!==$('#pw2').value){$('#pwErr').innerHTML='<div class="err">Hasła się różnią.</div>';return}
+  const {error}=await sb.auth.updateUser({password:$('#pw1').value});
+  if(error){$('#pwErr').innerHTML='<div class="err">'+esc(error.message)+'</div>';return}
+  $('#pw1').value=$('#pw2').value='';sessionStorage.setItem('pwset','1');history.replaceState(null,'',location.pathname);
+  $('#pwBox').hidden=true;toast('Hasło zapisane');boot()};
+$('#forgot').onclick=async()=>{const em=$('#lEmail').value.trim();
+  if(!em){$('#lErr').innerHTML='<div class="err">Wpisz najpierw swój e-mail w polu powyżej.</div>';$('#lEmail').focus();return}
+  $('#forgot').disabled=true;
+  try{await fetch('/api/staff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'forgot',email:em})})}catch(e){}
+  $('#lErr').innerHTML='<div class="ok">Jeśli to konto personelu, wysłaliśmy na nie link do ustawienia nowego hasła. Sprawdź też folder spam.</div>';$('#forgot').disabled=false};
 /* ---------- KLIENCI ---------- */
 function level(c){const z=+S.klub_zloty_od||1500,p=+S.klub_platyna_od||4000,sp=+c.spent_12m;return sp>=p?['Platynowy',1.5]:sp>=z?['Złoty',1.25]:['Srebrny',1]}
 let KROWS=[];
@@ -413,8 +440,18 @@ $('#kCsv').onclick=()=>{const head=['imie_nazwisko','telefon','email','klub','wi
 async function loadStaff(){await loadStaffList();
   $('#stList').innerHTML=STAFF.map(x=>`<tr data-u="${x.user_id}"><td><b>${esc(x.display_name||'—')}</b><span class="sub">${esc(x.email)}</span></td><td>${({admin:'administrator',recepcja:'recepcja',instruktor:'instruktor'})[x.role]}</td>
    <td><div class="acts"><button data-se="1">zmień</button>${x.user_id!==session.user.id?'<button data-sd="1">usuń dostęp</button>':''}</div></td></tr>`).join('')}
-$('#stForm').onsubmit=async e=>{e.preventDefault();$('#stErr').innerHTML='';const {error}=await sb.rpc('admin_set_staff',{p_email:$('#stEmail').value,p_role:$('#stRole').value,p_name:$('#stName').value});
-  if(error){$('#stErr').innerHTML='<div class="err">'+esc(error.message)+'</div>';return}toast('Zapisano');$('#stForm').reset();loadStaff()};
+$('#stForm').onsubmit=async e=>{e.preventDefault();$('#stErr').innerHTML='';const act=e.submitter?.dataset.act||'invite';
+  if(act==='role'){const {error}=await sb.rpc('admin_set_staff',{p_email:$('#stEmail').value,p_role:$('#stRole').value,p_name:$('#stName').value});
+    if(error){$('#stErr').innerHTML='<div class="err">'+esc(error.message)+'</div>';return}toast('Zapisano rolę');$('#stForm').reset();loadStaff();return}
+  const btn=e.submitter;btn.disabled=true;btn.textContent='Wysyłam…';
+  try{const {data:{session:se}}=await sb.auth.getSession();
+    const r=await fetch('/api/staff',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+se.access_token},body:JSON.stringify({action:'invite',email:$('#stEmail').value,name:$('#stName').value,role:$('#stRole').value})});
+    const j=await r.json().catch(()=>({ok:false,error:'Błąd serwera'}));
+    if(!j.ok){$('#stErr').innerHTML='<div class="err">'+esc(j.error)+'</div>';return}
+    $('#stErr').innerHTML=j.sent?`<div class="ok">${j.existing?'Konto już istniało – nadano rolę i wysłano link do ustawienia hasła.':'Wysłano zaproszenie.'} Osoba ustawi hasło sama, po kliknięciu linku w e-mailu.</div>`
+      :`<div class="notice">Nie skonfigurowano poczty, więc e-mail nie wyszedł. Przekaż osobie ten jednorazowy link (nie publikuj go): <br><input readonly value="${esc(j.link)}" onclick="this.select()"></div>`;
+    $('#stForm').reset();loadStaff();
+  }finally{btn.disabled=false;btn.textContent='Zaproś (wyślij e-mail)'}};
 $('#stList').onclick=async e=>{const tr=e.target.closest('tr[data-u]');if(!tr)return;const x=STAFF.find(s=>s.user_id===tr.dataset.u);
   if(e.target.dataset.se){$('#stEmail').value=x.email;$('#stName').value=x.display_name;$('#stRole').value=x.role;$('#stEmail').focus();return}
   if(e.target.dataset.sd){if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='na pewno?';return}

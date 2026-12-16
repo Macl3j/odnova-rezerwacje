@@ -43,6 +43,13 @@ td .sub{display:block;color:var(--muted);font-size:13px}
 .login{max-width:420px;margin:8vh auto}
 .notice{padding:12px 14px;border-radius:12px;background:var(--ember-soft);font-size:15px}
 @media (max-width:760px){.hide-m{display:none}}
+.tag.klub{background:var(--ember-soft);color:var(--ember)}.tag.lvl{background:var(--sand)}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--sand)}
+.icls{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-top:14px}
+.icls summary{cursor:pointer;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;list-style:none}
+.icls summary::-webkit-details-marker{display:none}
+.icls .cnt{font-weight:600}.icls .cnt.full{color:var(--bad)}
+.ppl{width:100%;margin-top:12px}.ppl td{padding:8px 6px}
 </style>
 </head>
 <body>
@@ -59,14 +66,22 @@ td .sub{display:block;color:var(--muted);font-size:13px}
   </form>
 </section>
 
+<section id="instr" hidden>
+  <span class="eyebrow">Panel instruktora</span>
+  <h1 style="font-size:clamp(30px,5vw,44px)">Moje zajęcia</h1>
+  <p class="hint">Widzisz swoje zajęcia z ostatnich 7 dni i na 60 dni naprzód. Możesz dopisać uczestnika, odwołać zapis i sprawdzić obecność.</p>
+  <div id="iList"></div>
+</section>
 <section id="app" hidden>
   <nav class="tabs" role="tablist">
     <button role="tab" data-t="day" aria-selected="true">Dzień</button>
     <button role="tab" data-t="add" aria-selected="false">Dodaj rezerwację</button>
     <button role="tab" data-t="classes" aria-selected="false">Zajęcia</button>
     <button role="tab" data-t="pool" aria-selected="false">Pula i blokady</button>
+    <button role="tab" data-t="customers" aria-selected="false">Klienci</button>
     <button role="tab" data-t="search" aria-selected="false">Szukaj</button>
     <button role="tab" data-t="settings" aria-selected="false">Ustawienia</button>
+    <button role="tab" data-t="staff" aria-selected="false" data-admin hidden>Personel</button>
   </nav>
 
   <!-- DZIEŃ -->
@@ -105,7 +120,7 @@ td .sub{display:block;color:var(--muted);font-size:13px}
   <div data-p="classes" hidden>
     <form class="card form" id="clsForm">
       <div><label for="cTitle">Nazwa</label><input id="cTitle" required placeholder="Joga"></div>
-      <div><label for="cInstr">Prowadzący</label><input id="cInstr"></div>
+      <div><label for="cInstrSel">Prowadząca / prowadzący</label><select id="cInstrSel"><option value="">— wpisz ręcznie —</option></select><input id="cInstr" placeholder="imię i nazwisko" style="margin-top:6px"></div>
       <div><label for="cDate">Pierwszy termin</label><input id="cDate" type="date" required></div>
       <div><label for="cTime">Godzina</label><input id="cTime" type="time" value="18:00" required></div>
       <div><label for="cMin">Minut</label><input id="cMin" type="number" value="60" min="15" max="240"></div>
@@ -149,6 +164,30 @@ td .sub{display:block;color:var(--muted);font-size:13px}
   <div data-p="search" hidden>
     <div class="bar"><div style="flex:1"><label for="sQ">Kod, nazwisko, telefon lub e-mail</label><input id="sQ"></div><button class="btn small" id="sGo">Szukaj</button></div>
     <div class="card" style="overflow-x:auto"><table><thead><tr><th>Termin</th><th>Gość</th><th>Usługa</th><th>Osoby</th><th>Status</th><th></th></tr></thead><tbody id="sList"></tbody></table></div>
+  </div>
+
+  <!-- KLIENCI -->
+  <div data-p="customers" hidden>
+    <div class="bar"><div style="flex:1"><label for="kQ">Szukaj klienta (nazwisko, telefon, e-mail)</label><input id="kQ" placeholder="puste = ostatnio rezerwujący"></div>
+      <label class="check"><input type="checkbox" id="kKlub"> tylko Klub odnova</label>
+      <button class="btn small" id="kGo">Szukaj</button><button class="btn small" id="kCsv">Eksport CSV</button></div>
+    <div class="card" style="overflow-x:auto"><table><thead><tr><th>Klient</th><th>Klub</th><th>Wizyty</th><th class="hide-m">Nieobecności</th><th>Wydatki 12 mies.</th><th>Poziom / punkty*</th><th class="hide-m">Ostatnia wizyta</th></tr></thead><tbody id="kList"></tbody></table>
+      <p class="hint">* Punkty szacunkowe według regulaminu Klubu (1 pkt za 1 zł, ×1,25 na poziomie Złotym, ×1,5 na Platynowym), liczone z kwot wizyt oznaczonych „przyszedł”. Wymiana punktów na nagrody: w kolejnym etapie.</p></div>
+    <div class="card" id="kDetail" hidden></div>
+  </div>
+
+  <!-- PERSONEL (admin) -->
+  <div data-p="staff" hidden>
+    <div class="card"><h2>Personel i dostęp</h2>
+      <p class="hint">Najpierw załóż konto w Supabase: Authentication → Users → Add user (e-mail, hasło ustala właściciel, zaznacz Auto Confirm). Potem nadaj mu tu rolę.<br>
+      <b>Administrator</b>: wszystko, także personel. <b>Recepcja</b>: rezerwacje, klienci, zajęcia, pula. <b>Instruktor</b>: tylko własne zajęcia, z listą zapisanych, dopisywaniem osób i obecnością.</p>
+      <form class="form" id="stForm" style="margin-top:12px">
+        <div><label for="stEmail">E-mail konta</label><input id="stEmail" type="email" required></div>
+        <div><label for="stName">Imię i nazwisko</label><input id="stName" placeholder="np. Dominika Wieczorek"></div>
+        <div><label for="stRole">Rola</label><select id="stRole"><option value="instruktor">instruktor</option><option value="recepcja">recepcja</option><option value="admin">administrator</option></select></div>
+        <div style="align-self:end"><button class="btn primary" type="submit">Zapisz</button></div>
+      </form><div id="stErr" role="alert"></div></div>
+    <div class="card" style="overflow-x:auto"><table><thead><tr><th>Osoba</th><th>Rola</th><th></th></tr></thead><tbody id="stList"></tbody></table></div>
   </div>
 
   <!-- USTAWIENIA -->
@@ -195,15 +234,20 @@ function localISO(date,time){
   const asLocal=Date.UTC(g('year'),g('month')-1,g('day'),g('hour'),g('minute'));
   return new Date(guess.getTime()-(asLocal-guess.getTime())).toISOString();
 }
-let S={},SVC=[],session=null;
+let S={},SVC=[],session=null,ROLE=null,STAFF=[];
+const zl=v=>v==null?'':(Number(v)%1?Number(v).toFixed(2).replace('.',','):Number(v))+' zł';
 const STAT={confirmed:'potwierdzona',arrived:'przyszedł',no_show:'nie przyszedł',cancelled:'odwołana'};
 
 async function boot(){
   const {data}=await sb.auth.getSession();session=data.session;
   if(!session){$('#loginBox').hidden=false;$('#app').hidden=true;$('#logout').hidden=true;$('#who').textContent='';return}
-  const {data:ok}=await sb.rpc('is_staff');
-  if(!ok){$('#loginBox').hidden=false;$('#lErr').innerHTML='<div class="err">To konto nie ma uprawnień recepcji. Poproś administratora o dodanie do personelu.</div>';await sb.auth.signOut();return}
-  $('#loginBox').hidden=true;$('#app').hidden=false;$('#logout').hidden=false;$('#who').textContent=session.user.email;
+  let {data:role,error:re}=await sb.rpc('my_role');
+  if(re){const {data:ok}=await sb.rpc('is_staff');role=ok?'recepcja':null} // baza bez migracji 0005
+  ROLE=role;
+  if(!role){$('#loginBox').hidden=false;$('#lErr').innerHTML='<div class="err">To konto nie ma dostępu do panelu. Poproś administratora o nadanie roli.</div>';await sb.auth.signOut();return}
+  $('#loginBox').hidden=true;$('#logout').hidden=false;$('#who').textContent=session.user.email+' · '+({admin:'administrator',recepcja:'recepcja',instruktor:'instruktor'}[role]||role);
+  if(role==='instruktor'){$('#instr').hidden=false;$('#app').hidden=true;loadInstr();return}
+  $('#app').hidden=false;$$('[data-admin]').forEach(e=>e.hidden=role!=='admin');
   await loadSettings();$('#dDay').value=today();$('#aDate').value=today();$('#cDate').value=today();$('#oDate').value=today();
   loadDay();
 }
@@ -215,7 +259,7 @@ $('#logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 
 $$('nav.tabs button').forEach(b=>b.onclick=()=>{$$('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));
   $$('[data-p]').forEach(p=>p.hidden=p.dataset.p!==b.dataset.t);
-  ({day:loadDay,classes:loadClasses,pool:loadOverrides,add:fillAdd,settings:fillSettings})[b.dataset.t]?.()});
+  ({day:loadDay,classes:loadClasses,pool:loadOverrides,add:fillAdd,settings:fillSettings,customers:loadCustomers,staff:loadStaff})[b.dataset.t]?.()});
 
 async function loadSettings(){
   const [{data:s},{data:v}]=await Promise.all([sb.from('settings').select('*').single(),sb.from('services').select('*').order('sort')]);
@@ -247,7 +291,7 @@ function rowHtml(r){
   return `<tr data-id="${r.id}"><td><b>${hm(r.starts_at)}</b>–${hm(r.ends_at)}<span class="sub">${new Intl.DateTimeFormat('pl-PL',{timeZone:TZ,day:'numeric',month:'short'}).format(new Date(r.starts_at))}</span></td>
    <td><b>${esc(r.name)}</b><span class="sub">${esc(r.phone)} · ${esc(r.email)}</span>${r.note?`<span class="sub">„${esc(r.note)}”</span>`:''}</td>
    <td>${esc(what)}<span class="sub">kod ${r.code} <span class="tag ${r.source==='online'?'online':r.source==='hotel'?'hotel':''}">${r.source}</span></span></td>
-   <td>${r.guests}</td><td><span class="tag ${r.status}">${STAT[r.status]}</span></td>
+   <td>${r.guests}</td><td><span class="tag ${r.status}">${STAT[r.status]}</span>${r.amount!=null?`<span class="sub">${zl(r.amount)}</span>`:''}</td>
    <td><div class="acts">${r.status!=='arrived'&&r.status!=='cancelled'?'<button data-a="arrived">przyszedł</button>':''}${r.status==='confirmed'?'<button data-a="no_show">nie przyszedł</button><button data-a="cancelled">odwołaj</button>':''}${r.status!=='confirmed'?'<button data-a="confirmed">przywróć</button>':''}</div></td></tr>`;
 }
 async function setStatus(id,st){
@@ -278,7 +322,10 @@ $('#addForm').onsubmit=async e=>{e.preventDefault();$('#aErr').innerHTML='';
 };
 
 /* ---------- ZAJĘCIA ---------- */
-async function loadClasses(){
+async function loadStaffList(){const {data}=await sb.from('staff').select('user_id,email,role,display_name').order('display_name');STAFF=data||[];
+  const sel=$('#cInstrSel');if(sel){const cur=sel.value;sel.innerHTML='<option value="">— wpisz ręcznie —</option>'+STAFF.filter(x=>x.role==='instruktor').map(x=>`<option value="${x.user_id}">${esc(x.display_name||x.email)}</option>`).join('');sel.value=cur}}
+$('#cInstrSel').onchange=()=>{const x=STAFF.find(s=>s.user_id===$('#cInstrSel').value);if(x)$('#cInstr').value=x.display_name||x.email};
+async function loadClasses(){loadStaffList();
   const {data:cls}=await sb.from('class_sessions').select('*').gte('starts_at',new Date(Date.now()-86400e3).toISOString()).order('starts_at').limit(200);
   const ids=(cls||[]).map(c=>c.id);let cnt={};
   if(ids.length){const {data:b}=await sb.from('bookings').select('session_id,guests,status').in('session_id',ids).in('status',['confirmed','arrived']);(b||[]).forEach(x=>cnt[x.session_id]=(cnt[x.session_id]||0)+x.guests)}
@@ -290,7 +337,7 @@ $('#clsList').onclick=async e=>{const b=e.target.closest('button[data-ca]');if(!
   else r=await sb.from('class_sessions').update({active:b.dataset.ca==='show'}).eq('id',id);
   if(r.error)toast(r.error.message);else loadClasses()};
 $('#clsForm').onsubmit=async e=>{e.preventDefault();const n=+$('#cRep').value,rows=[];
-  for(let i=0;i<n;i++)rows.push({title:$('#cTitle').value.trim(),instructor:$('#cInstr').value.trim(),starts_at:localISO(addDays($('#cDate').value,7*i),$('#cTime').value),minutes:+$('#cMin').value,capacity:+$('#cCap').value,price_hh:$('#cHH').value||null,price_std:$('#cStd').value||null});
+  for(let i=0;i<n;i++)rows.push({title:$('#cTitle').value.trim(),instructor:$('#cInstr').value.trim(),instructor_id:$('#cInstrSel').value||null,starts_at:localISO(addDays($('#cDate').value,7*i),$('#cTime').value),minutes:+$('#cMin').value,capacity:+$('#cCap').value,price_hh:$('#cHH').value||null,price_std:$('#cStd').value||null});
   const {error}=await sb.from('class_sessions').insert(rows);if(error){toast(error.message);return}toast(`Dodano ${n} ${n===1?'termin':'terminów'}`);loadClasses()};
 
 /* ---------- PULA ---------- */
@@ -328,6 +375,73 @@ $('#setForm').onsubmit=async e=>{e.preventDefault();
 $('#svcSave').onclick=async()=>{for(const tr of $$('#svcList tr')){const row={};tr.querySelectorAll('[data-f]').forEach(i=>row[i.dataset.f]=i.type==='checkbox'?i.checked:(i.value===''?null:+i.value));
   const {error}=await sb.from('services').update(row).eq('code',tr.dataset.s);if(error){toast(error.message);return}}toast('Zapisano ceny');loadSettings()};
 $('#anon').onclick=async()=>{const {data,error}=await sb.rpc('anonymize_old',{p_months:12});toast(error?error.message:`Zanonimizowano: ${data}`)};
+
+
+/* ---------- KLIENCI ---------- */
+function level(c){const z=+S.klub_zloty_od||1500,p=+S.klub_platyna_od||4000,sp=+c.spent_12m;return sp>=p?['Platynowy',1.5]:sp>=z?['Złoty',1.25]:['Srebrny',1]}
+let KROWS=[];
+async function loadCustomers(){await loadSettings();
+  let q=sb.from('customer_stats').select('*').order('last_booking_at',{ascending:false}).limit(200);
+  const t=$('#kQ').value.trim().replace(/[%_,()]/g,'');
+  if(t.length>=2){const like='%'+t+'%';q=q.or(`name.ilike.${like},phone.ilike.${like},email.ilike.${like}`)}
+  if($('#kKlub').checked)q=q.eq('klub',true);
+  const {data,error}=await q;if(error){toast(error.message);return}KROWS=data;
+  $('#kList').innerHTML=data.map(c=>{const [lv,m]=level(c);return `<tr class="click" data-k="${c.id}"><td><b>${esc(c.name)}</b><span class="sub">${esc(c.phone)}${c.email?' · '+esc(c.email):''}</span></td>
+    <td>${c.klub?'<span class="tag klub">Klub</span>':'—'}</td><td>${c.visits}${c.upcoming?`<span class="sub">+${c.upcoming} zaplanowane</span>`:''}</td><td class="hide-m">${c.no_shows||'—'}</td>
+    <td>${zl(c.spent_12m)}</td><td>${c.klub?`<span class="tag lvl">${lv}</span><span class="sub">${Math.floor(c.spent_total*m)} pkt</span>`:'—'}</td>
+    <td class="hide-m">${c.last_visit?new Intl.DateTimeFormat('pl-PL',{timeZone:TZ,day:'numeric',month:'short',year:'numeric'}).format(new Date(c.last_visit)):'—'}</td></tr>`}).join('')||'<tr><td colspan="7" class="hint">Brak klientów. Karty zakładają się same przy każdej rezerwacji.</td></tr>';
+}
+$('#kGo').onclick=loadCustomers;$('#kQ').onkeydown=e=>{if(e.key==='Enter')loadCustomers()};$('#kKlub').onchange=loadCustomers;
+$('#kList').onclick=async e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const c=KROWS.find(x=>x.id===tr.dataset.k);
+  const {data:h}=await sb.from('bookings').select('*,services(name),class_sessions(title)').eq('customer_id',c.id).order('starts_at',{ascending:false}).limit(100);
+  const [lv,m]=level(c);const d=$('#kDetail');d.hidden=false;
+  d.innerHTML=`<h2>${esc(c.name)}</h2><p class="hint">${esc(c.phone)} · ${esc(c.email||'brak e-maila')} · karta od ${new Intl.DateTimeFormat('pl-PL',{timeZone:TZ,day:'numeric',month:'long',year:'numeric'}).format(new Date(c.created_at))}</p>
+   <div class="kpi"><div><b>${c.visits}</b>wizyt</div><div><b>${c.no_shows}</b>nieobecności</div><div><b>${zl(c.spent_total)||'0 zł'}</b>łącznie</div><div><b>${c.klub?Math.floor(c.spent_total*m):'—'}</b>${c.klub?'pkt · '+lv:'nie w Klubie'}</div></div>
+   <div class="form"><label class="check"><input type="checkbox" id="kdKlub" ${c.klub?'checked':''}> członek Klubu odnova</label>
+   <div style="grid-column:1/-1"><label for="kdNotes">Notatka recepcji (widoczna tylko dla personelu)</label><input id="kdNotes" maxlength="1000" value="${esc(c.notes)}"></div>
+   <div><button class="btn small primary" id="kdSave">Zapisz kartę</button></div></div>
+   <div style="overflow-x:auto;margin-top:14px"><table><thead><tr><th>Termin</th><th>Usługa</th><th>Osoby</th><th>Status</th><th>Kwota</th></tr></thead><tbody>${(h||[]).map(r=>`<tr><td>${dt(r.starts_at)}</td><td>${esc(r.kind==='spa'?(r.services?.name||'').replace('Strefa SPA · ',''):(r.class_sessions?.title||'Zajęcia'))}<span class="sub">${r.code} · ${r.source}</span></td><td>${r.guests}</td><td><span class="tag ${r.status}">${STAT[r.status]}</span></td><td>${zl(r.amount)}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#kdSave').onclick=async()=>{const k=$('#kdKlub').checked;const {error}=await sb.from('customers').update({klub:k,klub_joined_at:k?(c.klub_joined_at||new Date().toISOString()):null,notes:$('#kdNotes').value}).eq('id',c.id);
+    if(error)toast(error.message);else{toast('Zapisano kartę klienta');loadCustomers()}};
+  d.scrollIntoView({behavior:'smooth',block:'start'});
+};
+$('#kCsv').onclick=()=>{const head=['imie_nazwisko','telefon','email','klub','wizyty','nieobecnosci','wydatki_12m','wydatki_lacznie','ostatnia_wizyta'];
+  const rows=KROWS.map(c=>[c.name,c.phone,c.email,c.klub?'tak':'nie',c.visits,c.no_shows,c.spent_12m,c.spent_total,c.last_visit||''].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';'));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+head.join(';')+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'}));a.download='klienci-odnova.csv';a.click();toast('Pobrano CSV – zawiera dane osobowe, przechowuj zgodnie z RODO')};
+
+/* ---------- PERSONEL ---------- */
+async function loadStaff(){await loadStaffList();
+  $('#stList').innerHTML=STAFF.map(x=>`<tr data-u="${x.user_id}"><td><b>${esc(x.display_name||'—')}</b><span class="sub">${esc(x.email)}</span></td><td>${({admin:'administrator',recepcja:'recepcja',instruktor:'instruktor'})[x.role]}</td>
+   <td><div class="acts"><button data-se="1">zmień</button>${x.user_id!==session.user.id?'<button data-sd="1">usuń dostęp</button>':''}</div></td></tr>`).join('')}
+$('#stForm').onsubmit=async e=>{e.preventDefault();$('#stErr').innerHTML='';const {error}=await sb.rpc('admin_set_staff',{p_email:$('#stEmail').value,p_role:$('#stRole').value,p_name:$('#stName').value});
+  if(error){$('#stErr').innerHTML='<div class="err">'+esc(error.message)+'</div>';return}toast('Zapisano');$('#stForm').reset();loadStaff()};
+$('#stList').onclick=async e=>{const tr=e.target.closest('tr[data-u]');if(!tr)return;const x=STAFF.find(s=>s.user_id===tr.dataset.u);
+  if(e.target.dataset.se){$('#stEmail').value=x.email;$('#stName').value=x.display_name;$('#stRole').value=x.role;$('#stEmail').focus();return}
+  if(e.target.dataset.sd){if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='na pewno?';return}
+    const {error}=await sb.rpc('admin_remove_staff',{p_user:x.user_id});if(error)toast(error.message);else{toast('Usunięto dostęp');loadStaff()}}};
+
+/* ---------- INSTRUKTOR ---------- */
+async function loadInstr(){
+  const from=new Date(Date.now()-7*86400e3).toISOString(),to=new Date(Date.now()+60*86400e3).toISOString();
+  const [{data:cls,error},{data:bk}]=await Promise.all([sb.from('class_sessions').select('*').gte('starts_at',from).lte('starts_at',to).order('starts_at'),
+    sb.from('bookings').select('id,session_id,name,phone,email,guests,status,note,source').gte('starts_at',from).lte('starts_at',to).order('created_at')]);
+  if(error){toast(error.message);return}
+  const open=new Set([...document.querySelectorAll('#iList details[open]')].map(d=>d.dataset.c));
+  $('#iList').innerHTML=(cls||[]).map(c=>{const ppl=(bk||[]).filter(b=>b.session_id===c.id&&b.status!=='cancelled');const taken=ppl.filter(b=>b.status!=='no_show').reduce((a,b)=>a+b.guests,0);
+    const past=new Date(c.starts_at)<new Date();
+    return `<details class="icls" data-c="${c.id}" ${open.has(c.id)||(!past&&ppl.length&&!open.size)?'':''}${open.has(c.id)?' open':''}>
+      <summary><span><b>${esc(c.title)}</b> · ${dt(c.starts_at)} · ${c.minutes} min${c.active?'':' <span class="tag cancelled">ukryte</span>'}</span><span class="cnt ${taken>=c.capacity?'full':''}">${taken} / ${c.capacity} zapisanych</span></summary>
+      <table class="ppl"><tbody>${ppl.map(b=>`<tr data-b="${b.id}"><td><b>${esc(b.name)}</b>${b.guests>1?` (+${b.guests-1})`:''}<span class="sub"><a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>${b.note?' · „'+esc(b.note)+'”':''}</span></td>
+        <td><span class="tag ${b.status}">${STAT[b.status]}</span></td>
+        <td><div class="acts">${b.status!=='arrived'?'<button data-is="arrived">obecna/y</button>':''}${b.status==='confirmed'?'<button data-is="no_show">nieobecna/y</button><button data-is="cancelled">wypisz</button>':''}${b.status!=='confirmed'?'<button data-is="confirmed">cofnij</button>':''}</div></td></tr>`).join('')||'<tr><td class="hint">Nikt się jeszcze nie zapisał.</td></tr>'}</tbody></table>
+      ${past?'':`<form class="form iadd" style="margin-top:10px"><div><label>Imię i nazwisko</label><input name="n" required></div><div><label>Telefon</label><input name="p" type="tel" required></div><div><label>E-mail (opcjonalnie)</label><input name="e" type="email"></div><div style="align-self:end"><button class="btn small primary" type="submit">Dopisz osobę</button></div></form>`}
+    </details>`}).join('')||'<div class="card hint">Nie masz przypisanych zajęć. Poproś recepcję o przypisanie Cię jako prowadzącą w grafiku.</div>';
+}
+$('#iList').addEventListener('click',async e=>{const b=e.target.closest('button[data-is]');if(!b)return;const id=b.closest('tr[data-b]').dataset.b;
+  const {error}=await sb.rpc('instructor_set_status',{p_booking:id,p_status:b.dataset.is});if(error)toast(error.message);else{toast('Zapisano');loadInstr()}});
+$('#iList').addEventListener('submit',async e=>{if(!e.target.classList.contains('iadd'))return;e.preventDefault();const f=e.target,id=f.closest('details').dataset.c;
+  const {error}=await sb.rpc('instructor_add_booking',{p:{session_id:id,name:f.n.value,phone:f.p.value,email:f.e.value}});
+  if(error){toast(error.message);return}toast('Dopisano');loadInstr()});
 
 sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT'){$('#app').hidden=true;$('#loginBox').hidden=false}});
 boot();

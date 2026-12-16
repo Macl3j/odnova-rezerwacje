@@ -143,6 +143,8 @@ input[aria-invalid="true"]{border-color:var(--bad)}
       <label class="check"><input type="checkbox" id="fRules" required>
         <span>Znam <a href="#" id="rulesLink" target="_blank" rel="noopener">regulamin strefy</a>. Rezerwację odwołam najpóźniej <span class="cancelH2">24</span> h przed wizytą.</span></label>
       <p class="hint" style="margin-top:10px"><span class="req">*</span> pola wymagane</p>
+      <label class="check"><input type="checkbox" id="fKlub">
+        <span>Chcę dołączyć do <b>Klubu odnova</b> i zbierać punkty za wizyty (dobrowolnie, bezpłatnie). Znam <a href="#" id="klubLink" target="_blank" rel="noopener">regulamin Klubu</a>.</span></label>
       <div id="formErr" role="alert"></div>
       <div class="row"><button class="btn primary" id="submit" type="submit" disabled>Rezerwuję</button><span class="hint">Płatność na miejscu, w recepcji.</span></div>
     </form>
@@ -168,7 +170,7 @@ input[aria-invalid="true"]{border-color:var(--bad)}
 (()=>{'use strict';
 const C=window.ODNOVA, $=s=>document.querySelector(s), TZ='Europe/Warsaw';
 ['#siteLink','#backLink'].forEach(s=>$(s).href=C.SITE);
-$('#privacyLink').href=C.SITE+'/polityka-prywatnosci.html'; $('#rulesLink').href=C.SITE+'/regulamin-strefy.html';
+$('#privacyLink').href=C.SITE+'/polityka-prywatnosci.html';$('#klubLink').href=C.SITE+'/regulamin-klubu.html'; $('#rulesLink').href=C.SITE+'/regulamin-strefy.html';
 
 async function rpc(fn,args){
   const h={'apikey':C.SUPABASE_KEY,'Content-Type':'application/json'};
@@ -337,7 +339,7 @@ Object.keys(FIELDS).forEach(id=>{$('#'+id).addEventListener('blur',()=>fieldStat
 $('#form').addEventListener('submit',async e=>{
   e.preventDefault();const c=currentChoice();if(!c)return;
   const btn=$('#submit');btn.disabled=true;btn.textContent='Rezerwuję…';err($('#formErr'),'');
-  const p={name:$('#fName').value.trim().replace(/\s+/g,' '),phone:normPhone($('#fPhone').value),email:$('#fEmail').value,note:$('#fNote').value,consent:true,website:$('#fWeb').value};
+  const p={name:$('#fName').value.trim().replace(/\s+/g,' '),phone:normPhone($('#fPhone').value),email:$('#fEmail').value,note:$('#fNote').value,consent:true,klub:$('#fKlub').checked,website:$('#fWeb').value};
   if(state.tab==='spa')Object.assign(p,{kind:'spa',service:state.service.code,starts_at:state.slot.start_at,guests:state.guests});
   else Object.assign(p,{kind:'class',session_id:state.cls.id,guests:state.cguests});
   try{
